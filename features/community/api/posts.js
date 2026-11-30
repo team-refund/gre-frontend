@@ -1,0 +1,69 @@
+import { httpClient } from '@/lib/api/httpClient';
+
+export async function getCommunityPreview() {
+  const response = await httpClient('/api/community/preview', { method: 'GET' });
+  return response.data;
+}
+
+export async function getCurrentCommunityUser() {
+  const response = await httpClient('/api/community/me', { method: 'GET' });
+  return response.data;
+}
+
+export async function updateQuestionStatus(postId, questionStatus, checkedCommentId) {
+  const response = await httpClient(
+    `/api/community/questions/posts/${postId}/status`,
+    { method: 'PUT', data: { questionStatus, checkedCommentId } },
+  );
+  return response.data;
+}
+
+export async function savePost(boardType, postId, data) {
+  const path = `/api/community/${boardType}/posts${postId ? `/${postId}` : ''}`;
+  const response = await httpClient(path, { method: postId ? 'PUT' : 'POST', data });
+  return response.data;
+}
+
+export async function deletePost(boardType, postId) {
+  await httpClient(`/api/community/${boardType}/posts/${postId}`, { method: 'DELETE' });
+}
+
+export async function updateComment(commentId, content) {
+  await httpClient(`/api/community/comments/${commentId}`, { method: 'PUT', data: { content } });
+}
+
+export async function deleteComment(commentId) {
+  await httpClient(`/api/community/comments/${commentId}`, { method: 'DELETE' });
+}
+
+export async function createComment(boardType, postId, content) {
+  const response = await httpClient(
+    `/api/community/${encodeURIComponent(boardType)}/posts/${encodeURIComponent(postId)}/comments`,
+    { method: 'POST', data: { content } },
+  );
+  return response.data;
+}
+
+export async function listComments(boardType, postId) {
+  const response = await httpClient(
+    `/api/community/${encodeURIComponent(boardType)}/posts/${encodeURIComponent(postId)}/comments`,
+    { method: 'GET' },
+  );
+  return response.data;
+}
+
+export async function getPost(boardType, postId) {
+  const response = await httpClient(
+    `/api/community/${encodeURIComponent(boardType)}/posts/${encodeURIComponent(postId)}`,
+    { method: 'GET' },
+  );
+  return response.data;
+}
+
+export async function listPosts(boardType, pageNo = 1) {
+  const response = await httpClient(
+    `/api/community/${encodeURIComponent(boardType)}/posts`,
+    { method: 'GET', params: { pageNo } },
+  );
+  return response.data;
+}
