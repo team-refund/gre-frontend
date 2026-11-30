@@ -1,9 +1,9 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { getCaseEvidences } from '@/features/cases/api/caseApi';
+import { getCaseEvidence, getCaseEvidences } from '@/features/cases/api/caseApi';
 import CaseEvidenceList from '@/features/cases/components/CaseEvidenceList';
 
 export default async function CaseEvidencePage({ searchParams }) {
-  const { id } = await searchParams;
+  const { id, evidenceId } = await searchParams;
   const detailHref = typeof id === 'string'
     ? { pathname: '/cases/detail', query: { id } }
     : '/cases/detail';
@@ -11,6 +11,9 @@ export default async function CaseEvidencePage({ searchParams }) {
 
   if (isActualCase) {
     const { data, errorMessage } = await getCaseEvidences(id);
+    const selected = typeof evidenceId === 'string' && /^[1-9]\d{0,18}$/.test(evidenceId)
+      ? await getCaseEvidence(id, evidenceId)
+      : null;
     return (
       <ConceptPage
         title="증빙 및 정책 근거"
@@ -20,13 +23,31 @@ export default async function CaseEvidencePage({ searchParams }) {
         <div className="grid gap-6 @3xl:grid-cols-2">
           <ConceptCard title="증빙 자료">
             {errorMessage ? <p role="alert">{errorMessage}</p> : (
-              <CaseEvidenceList evidences={data} />
+              <CaseEvidenceList evidences={data} caseId={id} />
             )}
           </ConceptCard>
           <ConceptCard title="정책 근거">
             <p className="text-sm text-gre-muted">정책 근거 조회는 아직 준비 중이에요.</p>
           </ConceptCard>
         </div>
+        {selected && (
+          <ConceptCard title="증빙 상세" className="mt-6">
+            {selected.errorMessage ? <p role="alert">{selected.errorMessage}</p> : (
+              <>
+                <CaseEvidenceList evidences={[selected.data]} />
+                <p className="mt-2 text-sm text-gre-muted">
+                  {selected.data.contentType ?? '파일 형식 미확인'}
+                  {selected.data.fileSize != null && ` · ${selected.data.fileSize.toLocaleString('ko-KR')} bytes`}
+                </p>
+              </>
+            )}
+            <div className="mt-3">
+              <ConceptLink href={{ pathname: '/cases/detail/evidence', query: { id } }}>
+                상세 닫기
+              </ConceptLink>
+            </div>
+          </ConceptCard>
+        )}
       </ConceptPage>
     );
   }

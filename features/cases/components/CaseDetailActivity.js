@@ -27,6 +27,7 @@ export default function CaseDetailActivity({
   status,
   requirement,
   latestRun,
+  runErrorMessage,
   emailDrafts = [],
 }) {
   return (
@@ -66,7 +67,7 @@ export default function CaseDetailActivity({
         />
         <section aria-live="polite" className="mt-6 space-y-2 border-t border-gre-border pt-4 text-sm leading-6">
           <h3 className="text-lg font-bold">{latestRun ? `AI Run ${latestRun.id}` : '지휘자 실행 상태'}</h3>
-          {latestRun ? (
+          {runErrorMessage ? <p role="alert">{runErrorMessage}</p> : latestRun ? (
             <>
               <ConceptBadge tone={latestRun.status === 'COMPLETED' ? 'success' : 'neutral'}>
                 {Object.hasOwn(RUN_STATUS, latestRun.status)

@@ -1,5 +1,5 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { getCase } from '@/features/cases/api/caseApi';
+import { getCase, getCaseRun } from '@/features/cases/api/caseApi';
 import { getCaseStatusLabel } from '@/features/cases/caseDisplay';
 import CaseDetailActivity from '@/features/cases/components/CaseDetailActivity';
 import CaseMilestones from '@/features/cases/components/CaseMilestones';
@@ -16,6 +16,7 @@ export default async function CaseDetailPage({ searchParams }) {
         </ConceptPage>
       );
     }
+    const runResult = data.latestRun ? await getCaseRun(id, data.latestRun.id) : {};
     const fields = [
       ['업무 상태', getCaseStatusLabel(data.status)],
       ['판매자', data.merchantName],
@@ -41,7 +42,8 @@ export default async function CaseDetailPage({ searchParams }) {
           caseId={id}
           status={data.status}
           requirement={data.requirement}
-          latestRun={data.latestRun}
+          latestRun={runResult.data}
+          runErrorMessage={runResult.errorMessage}
           emailDrafts={data.emailDrafts}
         />
         <div className="grid gap-6 @3xl:grid-cols-2">

@@ -62,6 +62,28 @@ export async function getCaseEvidences(id) {
   return { errorMessage: EVIDENCE_LOAD_FAILED };
 }
 
+export async function getCaseEvidence(caseId, evidenceId) {
+  const path = `/api/cases/${encodeURIComponent(caseId)}/evidences/${encodeURIComponent(evidenceId)}`;
+  const result = await getCaseResource(path, undefined, EVIDENCE_LOAD_FAILED, '증빙 자료를 찾을 수 없어요.');
+  if (result.errorMessage) return result;
+  if (String(result.data?.id) !== evidenceId || String(result.data?.caseId) !== caseId) {
+    return { errorMessage: EVIDENCE_LOAD_FAILED };
+  }
+  return result;
+}
+
+export async function getCaseRun(caseId, runId) {
+  const fallback = '지휘자 실행 상태를 불러오지 못했어요.';
+  const result = await getCaseResource(
+    `/api/orchestrator-runs/${encodeURIComponent(runId)}`, undefined, fallback, '실행 기록을 찾을 수 없어요.',
+  );
+  if (result.errorMessage) return result;
+  if (String(result.data?.id) !== String(runId) || String(result.data?.caseId) !== caseId) {
+    return { errorMessage: fallback };
+  }
+  return result;
+}
+
 export async function getCaseEmailMessages(caseId, page = 0) {
   const path = `/api/cases/${encodeURIComponent(caseId)}/email-messages`;
   const result = await getCaseResource(path, { page, size: 20 }, EMAIL_MESSAGES_LOAD_FAILED);

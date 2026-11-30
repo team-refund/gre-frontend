@@ -1,4 +1,4 @@
-import { ConceptBadge } from '@/components/ui/ConceptLayout';
+import { ConceptBadge, ConceptLink } from '@/components/ui/ConceptLayout';
 
 const EVIDENCE_TYPES = {
   ORDER_CONFIRMATION: '주문 확인서',
@@ -17,7 +17,7 @@ const ANALYSIS_STATUS = {
   FAILED: '분석 실패',
 };
 
-export default function CaseEvidenceList({ evidences }) {
+export default function CaseEvidenceList({ evidences, caseId }) {
   if (!evidences.length) {
     return <p className="text-sm text-gre-muted">등록된 증빙 자료가 없어요.</p>;
   }
@@ -42,6 +42,12 @@ export default function CaseEvidenceList({ evidences }) {
               ? ANALYSIS_STATUS[evidence.analysisStatus]
               : '상태 확인 필요'}
           </ConceptBadge>
+          {caseId && (
+            <ConceptLink href={{
+              pathname: '/cases/detail/evidence',
+              query: { id: caseId, evidenceId: String(evidence.id) },
+            }}>상세 보기</ConceptLink>
+          )}
         </li>
       ))}
     </ul>
