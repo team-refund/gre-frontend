@@ -1,6 +1,7 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { getCaseEvidence, getCaseEvidences } from '@/features/cases/api/caseApi';
 import CaseEvidenceList from '@/features/cases/components/CaseEvidenceList';
+import CaseEvidenceDialog from '@/features/cases/components/CaseEvidenceDialog';
 
 export default async function CaseEvidencePage({ searchParams }) {
   const { id, evidenceId } = await searchParams;
@@ -31,22 +32,17 @@ export default async function CaseEvidencePage({ searchParams }) {
           </ConceptCard>
         </div>
         {selected && (
-          <ConceptCard title="증빙 상세" className="mt-6">
+          <CaseEvidenceDialog key={evidenceId} caseId={id}>
             {selected.errorMessage ? <p role="alert">{selected.errorMessage}</p> : (
               <>
-                <CaseEvidenceList evidences={[selected.data]} />
+                <CaseEvidenceList evidences={[selected.data]} caseId={id} isDetail />
                 <p className="mt-2 text-sm text-gre-muted">
                   {selected.data.contentType ?? '파일 형식 미확인'}
                   {selected.data.fileSize != null && ` · ${selected.data.fileSize.toLocaleString('ko-KR')} bytes`}
                 </p>
               </>
             )}
-            <div className="mt-3">
-              <ConceptLink href={{ pathname: '/cases/detail/evidence', query: { id } }}>
-                상세 닫기
-              </ConceptLink>
-            </div>
-          </ConceptCard>
+          </CaseEvidenceDialog>
         )}
       </ConceptPage>
     );
