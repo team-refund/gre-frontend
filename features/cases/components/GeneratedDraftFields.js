@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ConceptCard } from '@/components/ui/ConceptLayout';
-import { httpClient } from '@/lib/api/httpClient';
+import { HttpError } from '@/lib/api/httpError';
 
 const SAVED_PREVIEW_KEY = 'gre.email-draft-preview';
 
@@ -18,6 +18,46 @@ function previewError(error, fallback) {
   if (error.status === 401) return '마이페이지에서 로그인한 뒤 다시 열어 주세요.';
   if (error.status === 404) return '백엔드를 이메일 초안 미리보기 프로필로 실행해 주세요.';
   return error.response?.data?.message || fallback;
+}
+
+async function streamDraft(revision, onSummary) {
+  const response = await fetch('/api/email-drafts/preview', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+    body: revision ? JSON.stringify(revision) : undefined,
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new HttpError({ status: response.status, data });
+  }
+  if (!response.body) throw new Error('초안 수정 응답이 비어 있어요.');
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = '';
+  let output = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      pending += done ? '\n' : value;
+      const lines = pending.split('\n');
+      pending = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.type === 'completed') return event.draft;
+        if (event.type === 'error') throw new Error(event.message);
+        if (event.type === 'delta') {
+          output += event.text;
+          // Match complete JSON characters, so a split escape can wait for the next chunk.
+          const summary = output.match(/[,{]\s*"summary"\s*:\s*"((?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*)/);
+          if (summary) onSummary(JSON.parse('"' + summary[1] + '"'));
+        }
+      }
+      if (done) throw new Error('초안 수정 완료를 확인하지 못했어요.');
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 export default function GeneratedDraftFields() {
@@ -46,13 +86,14 @@ export default function GeneratedDraftFields() {
         } catch {
           // A missing or unreadable saved preview can be regenerated.
         }
-        return httpClient('/api/email-drafts/preview', { method: 'POST' });
+        return streamDraft(null, setAssistantMessage).then((data) => ({ data }));
       });
     }
     request.current.then(
       ({ data, restored }) => {
         if (active) {
           setDraft(data);
+          if (!restored) setAssistantMessage(data.summary || '초안을 생성했습니다.');
           setDraftStatus(restored ? DRAFT_STATUS.restored : DRAFT_STATUS.generated);
         }
       },
@@ -94,11 +135,12 @@ export default function GeneratedDraftFields() {
     setIsRevising(true);
     setError('');
     try {
-      const { data } = await httpClient('/api/email-drafts/preview', {
-        method: 'POST',
-        data: { currentSubject: draft.subject, currentBody: draft.body, instructions: text },
-      });
       setLastInstructions(text);
+      setAssistantMessage('');
+      const data = await streamDraft(
+        { currentSubject: draft.subject, currentBody: draft.body, instructions: text },
+        setAssistantMessage,
+      );
       if (data.clarificationRequired) {
         setAssistantMessage(data.summary || '어떤 부분을 어떻게 수정할지 다시 알려 주세요.');
       } else {
@@ -108,7 +150,8 @@ export default function GeneratedDraftFields() {
       }
       setInstructions('');
     } catch (failure) {
-      setError(previewError(failure, '초안 수정에 실패했어요.'));
+      setAssistantMessage('');
+      setError(previewError(failure, failure instanceof HttpError ? '초안 수정에 실패했어요.' : failure.message));
     } finally {
       setIsRevising(false);
     }
@@ -124,11 +167,14 @@ export default function GeneratedDraftFields() {
               <p className="mb-2 text-xs text-gre-muted">나</p>
               <p className="whitespace-pre-wrap">{lastInstructions}</p>
             </div>
-            <div className="mt-3 rounded-xl bg-gre-selection p-4 text-sm" role="status">
-              <p className="mb-2 text-xs font-semibold text-gre-accent">GRE 작성 AI</p>
-              <p className="whitespace-pre-wrap">{assistantMessage}</p>
-            </div>
           </>
+        )}
+        {assistantMessage && (
+          <div className="mt-3 rounded-xl bg-gre-selection p-4 text-sm"
+            aria-live={isWorking ? 'off' : 'polite'}>
+            <p className="mb-2 text-xs font-semibold text-gre-accent">GRE 작성 AI</p>
+            <p className="whitespace-pre-wrap">{assistantMessage}</p>
+          </div>
         )}
         <form onSubmit={reviseDraft}>
           <label className="gre-label mt-4">수정할 내용을 입력하세요.
