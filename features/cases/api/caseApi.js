@@ -67,8 +67,8 @@ async function getCaseResource(path, params, fallback = CASE_LOAD_FAILED, notFou
   }
 }
 
-export async function getCases(page) {
-  const result = await getCaseResource('/api/cases', { page, size: 20 });
+export async function getCases(page, status) {
+  const result = await getCaseResource('/api/cases', { page, size: 20, status });
   if (result.errorMessage) return result;
 
   const { data } = result;

@@ -4,8 +4,8 @@ import { httpClient } from '@/lib/api/httpClient';
 export const GMAIL_AUTHORIZE_PATH = '/api/gmail/oauth2/authorize';
 export const GMAIL_CONNECTION_CHANGED = 'gre:gmail-connection-changed';
 
-export async function getGmailConnection(signal) {
-  const { data } = await httpClient('/api/gmail/connection', { signal });
+export async function getGmailConnection(signal, { redirectOnUnauthorized = true } = {}) {
+  const { data } = await httpClient('/api/gmail/connection', { signal, redirectOnUnauthorized });
   return data;
 }
 
@@ -23,11 +23,6 @@ export async function searchGmailMessages(query, pageToken) {
   const { data } = await httpClient('/api/gmail/messages', {
     params: { q: query || undefined, pageToken: pageToken || undefined },
   });
-  return data;
-}
-
-export async function createGmailDraft(draft) {
-  const { data } = await httpClient('/api/gmail/drafts', { method: 'POST', data: draft });
   return data;
 }
 

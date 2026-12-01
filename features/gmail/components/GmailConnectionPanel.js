@@ -12,7 +12,6 @@ import {
   reconnectGmail,
 } from '@/features/gmail/api/gmailApi';
 
-import GmailDraftForm from './GmailDraftForm';
 import GmailMessageList from './GmailMessageList';
 
 const STATUS_LABELS = {
@@ -130,7 +129,6 @@ export default function GmailConnectionPanel({ outcome }) {
         )}
       </ConceptCard>
       {isConnected && <GmailMessageList />}
-      {isConnected && <GmailDraftForm />}
     </div>
   );
 }

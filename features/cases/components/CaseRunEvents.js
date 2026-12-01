@@ -14,7 +14,12 @@ export default function CaseRunEvents({ runId }) {
     source.addEventListener('run-updated', (event) => {
       try {
         const payload = JSON.parse(event.data);
-        if (String(payload.runId) === String(runId)) router.refresh();
+        if (String(payload.runId) !== String(runId)) return;
+        if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(payload.status)) {
+          source.close();
+        }
+        setIsDisconnected(false);
+        router.refresh();
       } catch {
         setIsDisconnected(true);
       }

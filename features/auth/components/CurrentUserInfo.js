@@ -37,19 +37,18 @@ export default function CurrentUserInfo({ children, signedOutContent }) {
       <p role="status" className="mt-2 text-sm">
         로그인 ID {userId}
       </p>
-      <div className="flex items-center gap-3">
+      <div className="mt-4 flex items-center gap-3">
         <button
           type="button"
           onClick={handleLogout}
           disabled={isSubmitting}
-          className="mt-4 rounded-lg border border-gre-border px-4 py-2 text-sm font-medium
-            text-gre-accent hover:bg-gre-selection"
+          className="gre-button"
         >
           {isSubmitting ? '로그아웃 중…' : '로그아웃'}
         </button>
-        {children}
       </div>
       {errorMessage && <p role="alert" className="mt-3 text-sm text-red-700">{errorMessage}</p>}
+      <div className="mt-6">{children}</div>
     </section>
   );
 }

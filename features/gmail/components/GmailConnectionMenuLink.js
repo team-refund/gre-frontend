@@ -23,7 +23,7 @@ export default function GmailConnectionMenuLink({ pathname }) {
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      getGmailConnection(signal).then((connection) => {
+      getGmailConnection(signal, { redirectOnUnauthorized: false }).then((connection) => {
         if (!signal.aborted) setStatus(connection.status);
       }).catch(() => {
         if (!signal.aborted) setStatus('DISCONNECTED');
@@ -42,7 +42,7 @@ export default function GmailConnectionMenuLink({ pathname }) {
   const color = isConnected ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700';
 
   return (
-    <Link href="/me/gmail-connections" className={`mt-5 block rounded-xl px-3.5 py-4 ${color}`}>
+    <Link href="/me" className={`mt-5 block rounded-xl px-3.5 py-4 ${color}`}>
       <span className="flex items-center gap-1.5 text-xs font-bold">
         <span aria-hidden="true" className="size-2.5 rounded-full bg-current" />
         Gmail 연결 관리
