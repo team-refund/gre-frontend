@@ -1,13 +1,16 @@
 import { ConceptBadge, ConceptCard, ConceptLink } from '@/components/ui/ConceptLayout';
-import ChatComposer from '@/components/ui/ChatComposer';
+import CaseInteractionForm from './CaseInteractionForm';
 
 import CaseRequirementCard from './CaseRequirementCard';
+import CaseRunSteps from './CaseRunSteps';
+import CaseRunEvents from './CaseRunEvents';
 
 const RUN_STATUS = {
   PENDING: '대기 중',
   PROCESSING: '처리 중',
   COMPLETED: '완료',
   FAILED: '실패',
+  CANCELLED: '취소됨',
 };
 
 const DRAFT_STATUS = {
@@ -29,7 +32,11 @@ export default function CaseDetailActivity({
   latestRun,
   runErrorMessage,
   emailDrafts = [],
+  interactions,
+  evidences = [],
 }) {
+  const caseSummary = latestRun?.caseSummary;
+
   return (
     <>
       <ConceptCard title="이메일 초안 목록" className="mb-6">
@@ -69,12 +76,24 @@ export default function CaseDetailActivity({
           <h3 className="text-lg font-bold">{latestRun ? `AI Run ${latestRun.id}` : '지휘자 실행 상태'}</h3>
           {runErrorMessage ? <p role="alert">{runErrorMessage}</p> : latestRun ? (
             <>
+              {['PENDING', 'PROCESSING'].includes(latestRun.status) && (
+                <CaseRunEvents key={latestRun.id} runId={latestRun.id} />
+              )}
               <ConceptBadge tone={latestRun.status === 'COMPLETED' ? 'success' : 'neutral'}>
                 {Object.hasOwn(RUN_STATUS, latestRun.status)
                   ? RUN_STATUS[latestRun.status]
                   : '상태 확인 필요'}
               </ConceptBadge>
               {latestRun.status === 'FAILED' && <p>최근 지휘자 실행에 실패했어요.</p>}
+              {caseSummary && (
+                <div className="py-2">
+                  <h4 className="mb-1 font-semibold">사건 요약</h4>
+                  <p className="whitespace-pre-wrap wrap-anywhere">{caseSummary}</p>
+                </div>
+              )}
+              {latestRun.steps?.length > 0 && (
+                <CaseRunSteps steps={latestRun.steps} />
+              )}
             </>
           ) : (
             <p className="text-gre-muted">아직 지휘자 실행 기록이 없어요.</p>
@@ -82,17 +101,15 @@ export default function CaseDetailActivity({
         </section>
         {status === 'NEED_USER_INFO' && (
           <section className="mt-5 border-t border-gre-border pt-4">
-            <h3 className="mb-2 font-bold">지휘자 · 추가 정보 요청</h3>
-            <p className="mb-3 text-sm text-gre-muted">
-              추가 질문 조회와 답변 제출은 아직 준비 중이에요.
-            </p>
-            <ChatComposer
-              inputLabel="지휘자에게 답변"
-              placeholder="요청받은 추가 정보를 입력하세요."
-              actionLabel="답변 보내기"
-              inputDisabled
-              disabled
-            />
+            <h3 className="font-bold">지휘자 · 추가 정보 요청</h3>
+            {interactions?.errorMessage && <p role="alert">{interactions.errorMessage}</p>}
+            {interactions?.data?.items.map((question) => (
+              <CaseInteractionForm key={question.interactionId} caseId={caseId}
+                question={question} evidences={evidences} />
+            ))}
+            {interactions?.data?.items.length === 0 && (
+              <p className="mt-3 text-sm text-gre-muted">답변을 기다리는 질문이 없어요.</p>
+            )}
           </section>
         )}
       </ConceptCard>

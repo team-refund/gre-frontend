@@ -1,5 +1,6 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { getCaseEvidence, getCaseEvidences } from '@/features/cases/api/caseApi';
+import { getCase, getCaseEvidence, getCaseEvidences, getCasePolicyReview } from '@/features/cases/api/caseApi';
+import CasePolicyReview from '@/features/cases/components/CasePolicyReview';
 import CaseEvidenceList from '@/features/cases/components/CaseEvidenceList';
 
 export default async function CaseEvidencePage({ searchParams }) {
@@ -11,6 +12,10 @@ export default async function CaseEvidencePage({ searchParams }) {
 
   if (isActualCase) {
     const { data, errorMessage } = await getCaseEvidences(id);
+    const caseResult = await getCase(id);
+    const policyReview = caseResult.errorMessage
+      ? { errorMessage: caseResult.errorMessage }
+      : await getCasePolicyReview(id, caseResult.data.latestRun?.id);
     const selected = typeof evidenceId === 'string' && /^[1-9]\d{0,18}$/.test(evidenceId)
       ? await getCaseEvidence(id, evidenceId)
       : null;
@@ -27,7 +32,7 @@ export default async function CaseEvidencePage({ searchParams }) {
             )}
           </ConceptCard>
           <ConceptCard title="정책 근거">
-            <p className="text-sm text-gre-muted">정책 근거 조회는 아직 준비 중이에요.</p>
+            <CasePolicyReview result={policyReview} />
           </ConceptCard>
         </div>
         {selected && (

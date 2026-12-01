@@ -21,7 +21,7 @@ export function getCaseMilestones({ createdAt, resolvedAt }) {
   ].filter(({ date }) => Number.isFinite(timelineTimestamp(date)));
 }
 
-export function buildTimelineEntries(caseDetail, messages, previousMessages, page) {
+export function buildTimelineEntries(caseDetail, messages, previousMessages, page, histories) {
   const items = messages?.items ?? [];
   const hasNext = messages && (page + 1) * messages.size < messages.total;
   const lowerBound = hasNext ? timelineTimestamp(items.at(-1)?.sentOrReceivedAt) : -Infinity;
@@ -29,7 +29,10 @@ export function buildTimelineEntries(caseDetail, messages, previousMessages, pag
     ? Infinity
     : timelineTimestamp(previousMessages?.items.at(-1)?.sentOrReceivedAt);
 
-  const milestones = getCaseMilestones(caseDetail).filter(({ date }) => {
+  const records = histories
+    ? histories.map((item) => ({ label: item.description || item.status, date: item.createdAt, historyId: item.id }))
+    : getCaseMilestones(caseDetail);
+  const milestones = records.filter(({ date }) => {
     const timestamp = timelineTimestamp(date);
     return timestamp >= lowerBound && timestamp < upperBound;
   });

@@ -1,5 +1,5 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { getCase, getCaseEmailMessage, getCaseEmailMessages } from '@/features/cases/api/caseApi';
+import { getCase, getCaseEmailMessage, getCaseEmailMessages, getCaseHistories } from '@/features/cases/api/caseApi';
 import CaseTimelineFeed from '@/features/cases/components/CaseTimelineFeed';
 
 const RESOURCE_ID = /^[1-9]\d{0,18}$/;
@@ -21,13 +21,14 @@ export default async function CaseTimelinePage({ searchParams }) {
   const page = Number.isInteger(requestedPage) && requestedPage >= 0 && requestedPage <= MAX_PAGE
     ? requestedPage
     : 0;
-  const [caseResult, messages, selectedMessage, previousMessages] = await Promise.all([
+  const [caseResult, messages, selectedMessage, previousMessages, histories] = await Promise.all([
     getCase(id),
     getCaseEmailMessages(id, page),
     typeof messageId === 'string' && RESOURCE_ID.test(messageId)
       ? getCaseEmailMessage(id, messageId)
       : null,
     page > 0 ? getCaseEmailMessages(id, page - 1) : null,
+    getCaseHistories(id),
   ]);
 
   return (
@@ -40,6 +41,7 @@ export default async function CaseTimelinePage({ searchParams }) {
           messages={messages}
           previousMessages={previousMessages}
           selectedMessage={selectedMessage}
+          histories={histories}
         />
       ) : (
         <ConceptCard title="사건 기록"><p role="alert">{caseResult.errorMessage}</p></ConceptCard>

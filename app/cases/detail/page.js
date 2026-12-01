@@ -1,5 +1,6 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { getCase, getCaseRun } from '@/features/cases/api/caseApi';
+import { getCase, getCaseRun, getCaseInteractions, getCasePolicyReview } from '@/features/cases/api/caseApi';
+import CasePolicyReview from '@/features/cases/components/CasePolicyReview';
 import { getCaseStatusLabel } from '@/features/cases/caseDisplay';
 import CaseDetailActivity from '@/features/cases/components/CaseDetailActivity';
 import CaseMilestones from '@/features/cases/components/CaseMilestones';
@@ -17,6 +18,8 @@ export default async function CaseDetailPage({ searchParams }) {
       );
     }
     const runResult = data.latestRun ? await getCaseRun(id, data.latestRun.id) : {};
+    const interactions = data.status === 'NEED_USER_INFO' ? await getCaseInteractions(id) : null;
+    const policyReview = await getCasePolicyReview(id, runResult.data?.id);
     const fields = [
       ['업무 상태', getCaseStatusLabel(data.status)],
       ['판매자', data.merchantName],
@@ -45,6 +48,8 @@ export default async function CaseDetailPage({ searchParams }) {
           latestRun={runResult.data}
           runErrorMessage={runResult.errorMessage}
           emailDrafts={data.emailDrafts}
+          interactions={interactions}
+          evidences={data.evidences ?? []}
         />
         <div className="grid gap-6 @3xl:grid-cols-2">
           <ConceptCard title="사건 타임라인">
@@ -54,6 +59,7 @@ export default async function CaseDetailPage({ searchParams }) {
             </ConceptLink>
           </ConceptCard>
           <ConceptCard title="증빙 및 정책 근거">
+            <CasePolicyReview result={policyReview} />
             <p className="mb-4 text-sm text-gre-muted">거래 증빙 자료와 분석 상태를 확인하세요.</p>
             <ConceptLink href={{ pathname: '/cases/detail/evidence', query: { id } }}>
               증빙·정책 근거 확인
