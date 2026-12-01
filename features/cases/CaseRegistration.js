@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { ConceptCard, ConceptLink } from '@/components/ui/ConceptLayout';
 import { getApiErrorMessage } from '@/lib/api/getApiErrorMessage';
 import { getRefundDraft, getServerRefundDraft, setRefundDraft, subscribeToRefundDraft }
@@ -17,18 +17,24 @@ const TYPES = [
 
 export default function CaseRegistration() {
   const router = useRouter();
+  const containerRef = useRef(null);
   const draft = useSyncExternalStore(subscribeToRefundDraft, getRefundDraft, getServerRefundDraft);
   const [type, setType] = useState(TYPES[0][0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResultUnknown, setIsResultUnknown] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+  async function handleSubmit() {
     if (isSubmitting || isResultUnknown) return;
 
-    const values = new FormData(event.currentTarget);
-    const readValue = (name) => String(values.get(name) ?? '').trim();
+    const container = containerRef.current;
+    const fields = [...container.querySelectorAll('input, textarea')];
+    const invalidField = fields.find((field) => !field.checkValidity());
+    if (invalidField) {
+      invalidField.reportValidity();
+      return;
+    }
+    const readValue = (name) => container.querySelector(`[name="${name}"]`).value.trim();
     setIsSubmitting(true);
     setErrorMessage('');
     try {
@@ -39,7 +45,7 @@ export default function CaseRegistration() {
         purchaseSite: readValue('site'),
         orderNumber: readValue('orderNumber'),
         purchaseDate: readValue('date'),
-        paymentAmount: readValue('amount'),
+        paymentAmount: Number(readValue('amount')),
         requirement: readValue('description'),
       });
       router.push(`/cases/detail?id=${caseId}`);
@@ -56,7 +62,7 @@ export default function CaseRegistration() {
 
   return (
     <>
-      <form onSubmit={handleSubmit}
+      <div ref={containerRef}
         className="grid items-start gap-6 @4xl:grid-cols-[1.65fr_1fr]">
         <ConceptCard title="01 사건 정보">
           <fieldset className="mb-4">
@@ -89,8 +95,8 @@ export default function CaseRegistration() {
             <label className="gre-label">구매일 *<input className="gre-field" name="date" required
               type="date" defaultValue={draft?.date} /></label>
             <label className="gre-label">결제금액 (KRW) *
-              <input className="gre-field" name="amount" required min="1" max="9999999999999.99"
-                step="0.01" type="number"
+              <input className="gre-field" name="amount" required min="1" max="9007199254740991"
+                step="1" type="number"
                 defaultValue={draft?.amount} placeholder="금액을 원 단위로 입력하세요" />
             </label>
             <label className="gre-label @xl:col-span-2">사건 설명 및 요청사항 *
@@ -101,7 +107,7 @@ export default function CaseRegistration() {
           </div>
           <p className="mt-3 text-xs text-gre-muted">* 필수 항목을 확인해 주세요.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button className="gre-button gre-button-primary" type="submit"
+            <button className="gre-button gre-button-primary" type="button" onClick={handleSubmit}
               disabled={isSubmitting || isResultUnknown}>
               {isSubmitting ? '등록 중…' : '사건 저장 및 AI 분석 시작'}
             </button>
@@ -121,7 +127,7 @@ export default function CaseRegistration() {
             <p className="mt-2 text-xs text-gre-muted">불필요한 개인정보는 가려주세요.</p>
           </div>
         </ConceptCard>
-      </form>
+      </div>
     </>
   );
 }

@@ -14,6 +14,7 @@ export default function GmailMessageList() {
   const [activeQuery, setActiveQuery] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [query, setQuery] = useState('');
 
   async function loadMessages(query, pageToken) {
     setIsLoading(true);
@@ -32,23 +33,26 @@ export default function GmailMessageList() {
     }
   }
 
-  function handleSearch(event) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    loadMessages(String(data.get('query') ?? '').trim());
+  function handleSearch() {
+    if (!isLoading) loadMessages(query.trim());
   }
 
   return (
     <ConceptCard title="Gmail 메일 조회">
-      <form className="flex flex-wrap items-end gap-2" onSubmit={handleSearch}>
+      <div className="flex flex-wrap items-end gap-2">
         <label className="gre-label min-w-44 flex-1">
           검색어
-          <input name="query" className="gre-field" placeholder="예: from:seller@example.com" />
+          <input name="query" className="gre-field" placeholder="예: from:seller@example.com"
+            value={query} onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) handleSearch();
+            }} />
         </label>
-        <button type="submit" className="gre-button gre-button-primary" disabled={isLoading}>
+        <button type="button" onClick={handleSearch}
+          className="gre-button gre-button-primary" disabled={isLoading}>
           메일 조회
         </button>
-      </form>
+      </div>
       {isLoading && <p role="status" className="mt-3 text-sm">메일을 불러오는 중이에요.</p>}
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       {result?.messages.length === 0 && (
