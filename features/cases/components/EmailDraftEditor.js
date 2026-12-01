@@ -23,6 +23,7 @@ export default function EmailDraftEditor({ draftId }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [instructions, setInstructions] = useState('');
+  const [assistantMessage, setAssistantMessage] = useState('');
   const [isDirty, setIsDirty] = useState(false);
   const [isSendUnconfirmed, setIsSendUnconfirmed] = useState(false);
 
@@ -65,13 +66,14 @@ export default function EmailDraftEditor({ draftId }) {
     if (!canRevise || isDirty || action || !message) return;
 
     setAction('revise');
+    setAssistantMessage('');
     setError('');
     setNotice('');
     try {
       await requestEmailDraftRevision(draftId, message, draft.revision);
       setDraft(await getEmailDraft(draftId));
       setInstructions('');
-      setNotice('AI 수정이 완료됐어요.');
+      setAssistantMessage('AI 수정이 완료됐어요.');
     } catch (failure) {
       setError(failure.message || '초안 수정에 실패했어요.');
     } finally {
@@ -160,6 +162,12 @@ export default function EmailDraftEditor({ draftId }) {
             {!canRevise && <p className="mt-3 text-sm">AI 수정은 API 연결 후 사용할 수 있어요.</p>}
             {canRevise && isDirty && <p className="mt-3 text-sm">직접 수정한 내용을 먼저 저장해 주세요.</p>}
           </form>
+          {assistantMessage && (
+            <div className="mt-3 rounded-xl bg-gre-selection p-4 text-sm" role="status">
+              <p className="mb-2 text-xs font-semibold text-gre-accent">GRE 작성 AI</p>
+              <p className="whitespace-pre-wrap">{assistantMessage}</p>
+            </div>
+          )}
         </ConceptCard>
       )}
       <ConceptCard title="이메일 초안">
