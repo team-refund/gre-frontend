@@ -15,7 +15,7 @@ export default function CaseEvidencePhoto({ caseId, evidence, isDetail = false }
   return (
     <Image
       src={`/api/cases/${encodeURIComponent(caseId)}/evidences/${evidence.id}/file`}
-      alt={evidence.originalFilename || '증빙 사진'}
+      alt={evidence.filename || '증빙 사진'}
       width={960}
       height={720}
       unoptimized

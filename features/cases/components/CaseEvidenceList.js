@@ -35,12 +35,12 @@ export default function CaseEvidenceList({ evidences, caseId, isDetail = false }
             <Link href={{
               pathname: '/cases/detail/evidence',
               query: { id: caseId, evidenceId: String(evidence.id) },
-            }} scroll={false} aria-label={`${evidence.originalFilename || '증빙 사진'} 크게 보기`}>
+            }} scroll={false} aria-label={`${evidence.filename || '증빙 사진'} 크게 보기`}>
               <CaseEvidencePhoto caseId={caseId} evidence={evidence} />
             </Link>
           ))}
           <div className="min-w-0">
-            <p className="wrap-anywhere font-semibold">{evidence.originalFilename}</p>
+            <p className="wrap-anywhere font-semibold">{evidence.filename}</p>
             <p className="mt-1 text-gre-muted">
               {Object.hasOwn(EVIDENCE_TYPES, evidence.evidenceType)
                 ? EVIDENCE_TYPES[evidence.evidenceType]
