@@ -1,3 +1,4 @@
+import GeneratedDraftFields from '@/features/cases/components/GeneratedDraftFields';
 import {
   ConceptBadge, ConceptCard, ConceptLink, ConceptPage,
 } from '@/components/ui/ConceptLayout';
@@ -16,7 +17,8 @@ const PREVIEW_STEPS = {
 };
 
 export default async function EmailDraftPage({ searchParams }) {
-  const { draftId, step } = await searchParams;
+  const { draftId, step, preview: previewMode } = await searchParams;
+  const generatePreview = process.env.NODE_ENV === 'development' && previewMode === 'generate';
 
   if (typeof draftId === 'string' && /^[1-9]\d{0,18}$/.test(draftId)) {
     return (
@@ -62,6 +64,16 @@ export default async function EmailDraftPage({ searchParams }) {
             {step === 'approve' && <ConceptLink href={DRAFT_PATH}>취소</ConceptLink>}
           </div>
         </ConceptCard>
+      </ConceptPage>
+    );
+  }
+
+  if (generatePreview) {
+    return (
+      <ConceptPage title="이메일 초안 작성·수정"
+        action={<ConceptLink href="/cases">← 내 사건</ConceptLink>}>
+        <div className="mb-5"><ConceptBadge>샘플 초안</ConceptBadge></div>
+        <GeneratedDraftFields />
       </ConceptPage>
     );
   }

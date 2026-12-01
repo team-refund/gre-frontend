@@ -3,7 +3,7 @@ import { proxyError, relayBackendResponse, requestBackend } from '@/lib/api/sess
 const EMAIL_DRAFT_ROUTES = {
   GET: new Set(['', 'send-attempts']),
   PUT: new Set(['']),
-  POST: new Set(['approve', 'send']),
+  POST: new Set(['approve', 'send', 'messages']),
 };
 
 async function handleEmailDraftRequest(request, { params }) {
