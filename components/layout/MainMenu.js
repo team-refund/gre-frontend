@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import GmailConnectionMenuLink from '@/features/gmail/components/GmailConnectionMenuLink';
+
 const MENU_ITEMS = [
   {
     label: '홈',
@@ -20,7 +22,7 @@ const MENU_ITEMS = [
   },
 ];
 
-export default function MainMenu({ id, pathname, isHome, closeButtonRef, onCloseMenu }) {
+export default function MainMenu({ id, pathname }) {
   const activeItem =
     MENU_ITEMS.find(({ href }) => href === pathname) ??
     MENU_ITEMS.findLast(({ href }) => pathname.startsWith(`${href}/`));
@@ -32,27 +34,7 @@ export default function MainMenu({ id, pathname, isHome, closeButtonRef, onClose
         text-gre-text"
     >
       <div className="relative border-b border-gre-border pb-5">
-        <button
-          type="button"
-          ref={closeButtonRef}
-          onClick={onCloseMenu}
-          aria-label="메인 메뉴 닫기"
-          className={`absolute -top-1 right-0 grid size-10 cursor-pointer place-items-center
-            rounded-lg hover:bg-gre-selection focus-visible:outline-2
-            focus-visible:outline-gre-accent ${isHome ? 'xl:hidden' : ''}`}
-        >
-          <svg
-            aria-hidden="true"
-            className="size-5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          >
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
-        </button>
+
         <div className="flex items-start gap-1">
           <span className="text-[32px] leading-none font-bold tracking-tight text-gre-accent">
             GRE
@@ -96,18 +78,7 @@ export default function MainMenu({ id, pathname, isHome, closeButtonRef, onClose
           ))}
         </ul>
       </nav>
-      {isHome && (
-        <Link
-          href="/me/gmail-connections"
-          className="mt-5 block rounded-xl bg-[#e7f6f1] px-3.5 py-4"
-        >
-          <span className="flex items-center gap-1.5 text-xs font-bold text-[#15775f]">
-            <span aria-hidden="true" className="size-2.5 rounded-full bg-current" />
-            Gmail 연결됨
-          </span>
-          <span className="mt-1.5 block text-[11px] text-gre-muted">승인된 메일만 발송합니다</span>
-        </Link>
-      )}
+      <GmailConnectionMenuLink pathname={pathname} />
     </aside>
   );
 }

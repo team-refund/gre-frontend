@@ -1,10 +1,11 @@
-import RefundDraftPreview from '@/features/home/components/RefundDraftPreview';
+import { ConceptPage } from '@/components/ui/ConceptLayout';
+import CaseRegistration from '@/features/cases/CaseRegistration';
 
 export default function CaseRegistrationPage() {
   return (
-    <main className="flex-1 p-6">
-      <h1 className="text-2xl font-semibold">사건 등록</h1>
-      <RefundDraftPreview />
-    </main>
+    <ConceptPage title="새 사건 등록"
+      description="주문·결제 사실과 원하는 해결 방법을 알려주세요.">
+      <CaseRegistration />
+    </ConceptPage>
   );
 }
