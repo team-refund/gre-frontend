@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser } from './api/posts';
@@ -24,6 +24,7 @@ const QUESTION_STATUS_LABELS = {
 
 export default function BoardPostDetail({ slug, postId }) {
   const router = useRouter();
+  const postRequest = useRef(null);
   const [editingCommentId, setEditingCommentId] = useState(null);
   const [editedContent, setEditedContent] = useState('');
   const board = BOARDS.find((item) => item.slug === slug);
@@ -42,7 +43,13 @@ export default function BoardPostDetail({ slug, postId }) {
     let isActive = true;
     async function loadPost() {
       try {
-        const data = await getPost(BOARD_TYPES[slug], postId);
+        const key = `${slug}/${postId}`;
+        // 개발 모드에서 Effect가 다시 실행돼도 같은 화면의 상세 요청은 한 번만 전송
+        // 다른 게시글로 이동하거나 새로고침으로 다시 진입하면 새로운 요청을 사용
+        if (postRequest.current?.key !== key) {
+          postRequest.current = { key, promise: getPost(BOARD_TYPES[slug], postId) };
+        }
+        const data = await postRequest.current.promise;
         if (isActive) setPost(data);
       } catch {
         if (isActive) setMessage('게시글을 불러오지 못했습니다.');
@@ -209,13 +216,15 @@ export default function BoardPostDetail({ slug, postId }) {
                       ? <div className="mt-2">
                           <p className="text-sm font-semibold">채택된 답변</p>
                           <p className="mt-1 text-xs text-gre-muted">
-                            채택된 답변은 삭제할 수 없습니다.
+                            채택된 답변은 수정·삭제할 수 없습니다.
                           </p>
                         </div>
                       : isPostAuthor && <button className="gre-button mt-2"
                         onClick={() => handleQuestionStatus('RESOLVED', comment.commentId)}>답변 채택</button>
                   )}
-                  {currentUserId !== null && currentUserId === comment.authorId && (editingCommentId === comment.commentId ? (
+                  {currentUserId !== null && currentUserId === comment.authorId
+                    && !(slug === 'question-posts' && post?.checkedCommentId === comment.commentId)
+                    && (editingCommentId === comment.commentId ? (
                     <div>
                       <textarea className="gre-field" value={editedContent}
                         aria-label="댓글 수정 내용"
@@ -238,10 +247,8 @@ export default function BoardPostDetail({ slug, postId }) {
                         setEditedContent(comment.content);
                         setEditedContentError('');
                       }}>수정</button>
-                      {post?.checkedCommentId !== comment.commentId && (
-                        <button className="gre-button"
-                          onClick={() => handleDeleteComment(comment.commentId)}>삭제</button>
-                      )}
+                      <button className="gre-button"
+                        onClick={() => handleDeleteComment(comment.commentId)}>삭제</button>
                     </div>
                   ))}
                 </li>

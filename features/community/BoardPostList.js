@@ -73,7 +73,7 @@ export default function BoardPostList({ slug, pageNo }) {
                     )}
                   </div>
                   <p className="mt-2 text-xs text-gre-muted">
-                    작성자 {post.authorId} · 작성일{' '}
+                    작성자: {post.authorId} · 조회: {post.viewCount} · 작성일: {' '}
                     {new Date(post.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
                   </p>
                 </li>
