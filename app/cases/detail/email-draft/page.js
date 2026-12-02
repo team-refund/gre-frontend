@@ -1,4 +1,3 @@
-import GeneratedDraftFields from '@/features/cases/components/GeneratedDraftFields';
 import {
   ConceptBadge, ConceptCard, ConceptLink, ConceptPage,
 } from '@/components/ui/ConceptLayout';
@@ -17,9 +16,7 @@ const PREVIEW_STEPS = {
 };
 
 export default async function EmailDraftPage({ searchParams }) {
-  const { draftId, step, preview: previewMode } = await searchParams;
-  const generatePreview = process.env.NODE_ENV === 'development'
-    && (draftId === 'DEMO-EBAY-1042' || (draftId === undefined && previewMode === 'generate'));
+  const { draftId, step } = await searchParams;
 
   if (typeof draftId === 'string' && /^[1-9]\d{0,18}$/.test(draftId)) {
     return (
@@ -29,7 +26,7 @@ export default async function EmailDraftPage({ searchParams }) {
       </ConceptPage>
     );
   }
-  if (draftId !== undefined && !generatePreview) {
+  if (draftId !== undefined) {
     return (
       <ConceptPage title="이메일 초안을 찾을 수 없어요"
         action={<ConceptLink href="/cases">← 내 사건</ConceptLink>} />
@@ -38,7 +35,7 @@ export default async function EmailDraftPage({ searchParams }) {
 
   const preview = Object.hasOwn(PREVIEW_STEPS, step) ? PREVIEW_STEPS[step] : null;
 
-  if (preview && !generatePreview) {
+  if (preview) {
     return (
       <ConceptPage title={preview.title} description={preview.description}
         action={<ConceptLink href={DRAFT_PATH}>← 이메일 작업</ConceptLink>}>
@@ -65,16 +62,6 @@ export default async function EmailDraftPage({ searchParams }) {
             {step === 'approve' && <ConceptLink href={DRAFT_PATH}>취소</ConceptLink>}
           </div>
         </ConceptCard>
-      </ConceptPage>
-    );
-  }
-
-  if (generatePreview) {
-    return (
-      <ConceptPage title="이메일 초안 작성·수정"
-        action={<ConceptLink href="/cases">← 내 사건</ConceptLink>}>
-        <div className="mb-5"><ConceptBadge>샘플 초안</ConceptBadge></div>
-        <GeneratedDraftFields />
       </ConceptPage>
     );
   }
