@@ -1,12 +1,8 @@
-import { ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import GmailConnectionPanel from '@/features/gmail/components/GmailConnectionPanel';
+﻿import { redirect } from 'next/navigation';
 
 export default async function GmailConnectionPage({ searchParams }) {
   const { gmail } = await searchParams;
-
-  return (
-    <ConceptPage title="Gmail 연결" action={<ConceptLink href="/me">← 마이페이지</ConceptLink>}>
-      <GmailConnectionPanel outcome={gmail} />
-    </ConceptPage>
-  );
+  const query = new URLSearchParams();
+  if (typeof gmail === 'string') query.set('gmail', gmail);
+  redirect(query.size ? `/me?${query}` : '/me');
 }

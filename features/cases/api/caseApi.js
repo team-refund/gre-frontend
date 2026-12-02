@@ -5,6 +5,36 @@ import { httpClient } from '@/lib/api/httpClient';
 import { HttpError } from '@/lib/api/httpError';
 
 const CASE_LOAD_FAILED = '사건을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+export async function getCaseHistories(caseId) {
+  const items = [];
+  let page = 0;
+  while (true) {
+    const result = await getCaseResource(
+      `/api/cases/${encodeURIComponent(caseId)}/histories`, { page, size: 100 },
+      '사건 이력을 불러오지 못했어요.',
+    );
+    if (result.errorMessage) return result;
+    if (!Array.isArray(result.data?.items) || !Number.isInteger(result.data.total)) {
+      return { errorMessage: '사건 이력 응답을 확인할 수 없어요.' };
+    }
+    items.push(...result.data.items);
+    if (items.length >= result.data.total || result.data.items.length === 0) break;
+    page += 1;
+  }
+  return { data: { items } };
+}
+
+export async function getCasePolicyReview(caseId, runId) {
+  if (!runId) return { data: { items: [] } };
+  const result = await getCaseResource(
+    `/api/cases/${encodeURIComponent(caseId)}/policy-evidences`, { runId },
+    '정책 근거를 불러오지 못했어요.',
+  );
+  if (result.errorMessage) return result;
+  if (Array.isArray(result.data?.items) && String(result.data.runId) === String(runId)) return result;
+  return { errorMessage: '정책 근거 응답을 확인할 수 없어요.' };
+}
 const EVIDENCE_LOAD_FAILED = '증빙 자료를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 const EMAIL_MESSAGES_LOAD_FAILED = '이메일 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
@@ -37,8 +67,8 @@ async function getCaseResource(path, params, fallback = CASE_LOAD_FAILED, notFou
   }
 }
 
-export async function getCases(page) {
-  const result = await getCaseResource('/api/cases', { page, size: 20 });
+export async function getCases(page, status) {
+  const result = await getCaseResource('/api/cases', { page, size: 20, status });
   if (result.errorMessage) return result;
 
   const { data } = result;
@@ -62,6 +92,26 @@ export async function getCaseEvidences(id) {
   return { errorMessage: EVIDENCE_LOAD_FAILED };
 }
 
+export async function getCaseInteractions(caseId) {
+  const fallback = '추가 질문을 불러오지 못했어요.';
+  const items = [];
+  let page = 0;
+  while (true) {
+    const result = await getCaseResource(
+      `/api/cases/${encodeURIComponent(caseId)}/interactions`,
+      { status: 'PENDING', page, size: 100 }, fallback,
+    );
+    if (result.errorMessage) return result;
+    if (!Array.isArray(result.data?.items) || !Number.isInteger(result.data.total)) {
+      return { errorMessage: fallback };
+    }
+    items.push(...result.data.items);
+    if (items.length >= result.data.total || result.data.items.length === 0) break;
+    page += 1;
+  }
+  return { data: { items } };
+}
+
 export async function getCaseEvidence(caseId, evidenceId) {
   const path = `/api/cases/${encodeURIComponent(caseId)}/evidences/${encodeURIComponent(evidenceId)}`;
   const result = await getCaseResource(path, undefined, EVIDENCE_LOAD_FAILED, '증빙 자료를 찾을 수 없어요.');
@@ -82,6 +132,16 @@ export async function getCaseRun(caseId, runId) {
     return { errorMessage: fallback };
   }
   return result;
+}
+
+export async function getCaseRuns(caseId, page) {
+  const fallback = '지휘자 실행 목록을 불러오지 못했어요.';
+  const result = await getCaseResource(
+    `/api/cases/${encodeURIComponent(caseId)}/runs`, { page, size: 20 }, fallback,
+  );
+  if (result.errorMessage) return result;
+  return Array.isArray(result.data?.items) && Number.isSafeInteger(result.data.total)
+    ? result : { errorMessage: fallback };
 }
 
 export async function getCaseEmailMessages(caseId, page = 0) {

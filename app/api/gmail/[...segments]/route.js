@@ -1,9 +1,9 @@
 import { proxyError, relayBackendResponse, requestBackend } from '@/lib/api/sessionProxy';
 
-const CONNECTION_PAGE = '/me/gmail-connections';
+const CONNECTION_PAGE = '/me';
 const GMAIL_ROUTES = {
   GET: new Set(['connection', 'messages', 'oauth2/authorize', 'oauth2/callback']),
-  POST: new Set(['connection/reconnect', 'drafts']),
+  POST: new Set(['connection/reconnect']),
   DELETE: new Set(['connection']),
 };
 

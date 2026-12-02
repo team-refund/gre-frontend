@@ -18,8 +18,9 @@ export default function CaseTimelineFeed({
   messages,
   previousMessages,
   selectedMessage,
+  histories,
 }) {
-  const entries = buildTimelineEntries(caseDetail, messages.data, previousMessages?.data, page);
+  const entries = buildTimelineEntries(caseDetail, messages.data, previousMessages?.data, page, histories?.data?.items);
   const hasPreviousPage = Boolean(messages.data) && page > 0;
   const hasNextPage = messages.data && (page + 1) * messages.data.size < messages.data.total;
 
@@ -33,22 +34,22 @@ export default function CaseTimelineFeed({
   return (
     <>
       <ConceptCard title="사건 기록">
+        {histories?.errorMessage && <p role="alert">{histories.errorMessage}</p>}
         {messages.errorMessage && <p role="alert">{messages.errorMessage}</p>}
         {entries.length === 0 ? (
           <p className="text-sm text-gre-muted">이 페이지에 표시할 기록이 없어요.</p>
         ) : (
           <ol className="divide-y divide-gre-border text-sm">
-            {entries.map(({ label, date, message }) => (
+            {entries.map(({ label, date, message, historyId }) => (
               <li
-                key={message ? `email-${message.messageId}` : label}
+                key={message ? `email-${message.messageId}` : historyId ?? label}
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
                   <p className="wrap-anywhere font-medium">
-                    {message ? message.subject || '제목 없음' : label}
+                    {message ? getEmailDirectionLabel(message.direction) : label}
                   </p>
                   <p className="mt-1 text-gre-muted">
-                    {message && `${getEmailDirectionLabel(message.direction)} · `}
                     <time dateTime={date ?? undefined}>{formatTimelineDate(date)}</time>
                   </p>
                 </div>
@@ -74,6 +75,8 @@ export default function CaseTimelineFeed({
       </ConceptCard>
       {selectedMessage && (
         <CaseEmailMessageCard
+          caseId={caseId}
+          caseStatus={caseDetail.status}
           message={selectedMessage.data}
           errorMessage={selectedMessage.errorMessage}
           closeHref={getTimelineHref()}

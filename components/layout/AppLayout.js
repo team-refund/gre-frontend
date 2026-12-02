@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import MainMenu from './MainMenu';
 import TopBar from './TopBar';
@@ -13,21 +13,9 @@ export default function AppLayout({ children }) {
   const isHome = pathname === '/';
   const [isMenuOpen, setIsMenuOpen] = useState(true);
   const toggleButtonRef = useRef(null);
-  const closeButtonRef = useRef(null);
   const gridColumns = isMenuOpen
     ? 'grid-cols-[min(232px,65vw)_minmax(0,1fr)]'
     : 'grid-cols-[0px_minmax(0,1fr)]';
-
-  useEffect(() => {
-    if (isMenuOpen && document.activeElement === toggleButtonRef.current) {
-      closeButtonRef.current.focus();
-    }
-  }, [isMenuOpen]);
-
-  function handleCloseMenu() {
-    toggleButtonRef.current.focus();
-    setIsMenuOpen(false);
-  }
 
   function handleToggleMenu() {
     setIsMenuOpen((isOpen) => !isOpen);
@@ -42,9 +30,6 @@ export default function AppLayout({ children }) {
         <MainMenu
           id={MENU_ID}
           pathname={pathname}
-          isHome={isHome}
-          closeButtonRef={closeButtonRef}
-          onCloseMenu={handleCloseMenu}
         />
       </div>
       <div className="@container flex min-w-0 flex-col">

@@ -70,7 +70,7 @@ export default async function EmailDraftPage({ searchParams }) {
     <ConceptPage title="이메일 초안 작성·수정"
       description="해외 주문 환불 지연 · support@merchant.example"
       action={<ConceptLink href="/cases/detail">← 사건 상세</ConceptLink>}>
-      <div className="mb-5"><ConceptBadge>DRAFT · revision 3 · 예시</ConceptBadge></div>
+      <p role="status" className="mb-5 text-sm text-gre-muted">예시 초안을 작성하는 단계예요.</p>
       <div className="grid items-start gap-6 @4xl:grid-cols-[0.85fr_1.15fr]">
         <ConceptCard title="AI와 이메일 다듬기">
           <p className="text-sm text-gre-muted">작성 대화는 실제 판매자 메일과 별도로 보관됩니다.</p>

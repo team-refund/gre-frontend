@@ -16,12 +16,23 @@ export function formatTimelineDate(date) {
 
 export function getCaseMilestones({ createdAt, resolvedAt }) {
   return [
-    { label: '사건 해결', date: resolvedAt },
-    { label: '사건 등록', date: createdAt },
+    { status: 'RESOLVED', label: '환불 완료 확인', date: resolvedAt },
+    { status: 'REGISTERED', label: '사건 등록', date: createdAt },
   ].filter(({ date }) => Number.isFinite(timelineTimestamp(date)));
 }
 
-export function buildTimelineEntries(caseDetail, messages, previousMessages, page) {
+export function getTimelineHistoryLabel({ status, description }) {
+  if (status === 'REGISTERED') return '사건 등록';
+  if (status === 'RESOLVED') return '환불 완료 확인';
+  if (status === 'CLOSED') return '사건 종료';
+  if (['IN_PROGRESS', 'WAITING_REFUND'].includes(status)
+    && description === '사용자가 아직 환불받지 못했다고 확인했습니다.') {
+    return '미환불 확인';
+  }
+  return null;
+}
+
+export function buildTimelineEntries(caseDetail, messages, previousMessages, page, histories) {
   const items = messages?.items ?? [];
   const hasNext = messages && (page + 1) * messages.size < messages.total;
   const lowerBound = hasNext ? timelineTimestamp(items.at(-1)?.sentOrReceivedAt) : -Infinity;
@@ -29,7 +40,14 @@ export function buildTimelineEntries(caseDetail, messages, previousMessages, pag
     ? Infinity
     : timelineTimestamp(previousMessages?.items.at(-1)?.sentOrReceivedAt);
 
-  const milestones = getCaseMilestones(caseDetail).filter(({ date }) => {
+  const records = (histories ?? []).flatMap((item) => {
+    const label = getTimelineHistoryLabel(item);
+    return label ? [{ status: item.status, label, date: item.createdAt, historyId: item.id }] : [];
+  });
+  for (const milestone of getCaseMilestones(caseDetail)) {
+    if (!records.some((record) => record.status === milestone.status)) records.push(milestone);
+  }
+  const milestones = records.filter(({ date }) => {
     const timestamp = timelineTimestamp(date);
     return timestamp >= lowerBound && timestamp < upperBound;
   });

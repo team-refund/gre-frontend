@@ -1,8 +1,11 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { getCase, getCaseRun } from '@/features/cases/api/caseApi';
+import { getCase, getCaseHistories, getCaseRun, getCaseInteractions, getCasePolicyReview } from '@/features/cases/api/caseApi';
+import CasePolicyReview from '@/features/cases/components/CasePolicyReview';
 import { getCaseStatusLabel } from '@/features/cases/caseDisplay';
 import CaseDetailActivity from '@/features/cases/components/CaseDetailActivity';
 import CaseMilestones from '@/features/cases/components/CaseMilestones';
+import CaseLifecycleActions from '@/features/cases/components/CaseLifecycleActions';
+import { formatTimelineDate, getTimelineHistoryLabel } from '@/features/cases/caseTimelineEntries';
 
 export default async function CaseDetailPage({ searchParams }) {
   const { id } = await searchParams;
@@ -16,7 +19,13 @@ export default async function CaseDetailPage({ searchParams }) {
         </ConceptPage>
       );
     }
-    const runResult = data.latestRun ? await getCaseRun(id, data.latestRun.id) : {};
+    const [runResult, interactions, policyReview, histories] = await Promise.all([
+      data.latestRun ? getCaseRun(id, data.latestRun.id) : {},
+      data.status === 'NEED_USER_INFO' ? getCaseInteractions(id) : null,
+      getCasePolicyReview(id, data.latestRun?.id),
+      getCaseHistories(id),
+    ]);
+    const processHistory = (histories.data?.items ?? []).filter((item) => !getTimelineHistoryLabel(item));
     const fields = [
       ['업무 상태', getCaseStatusLabel(data.status)],
       ['판매자', data.merchantName],
@@ -37,6 +46,8 @@ export default async function CaseDetailPage({ searchParams }) {
               </div>
             ))}
           </dl>
+          <CaseLifecycleActions caseId={id} status={data.status}
+            nextAction={(runResult.data ?? data.latestRun)?.nextAction} />
         </ConceptCard>
         <CaseDetailActivity
           caseId={id}
@@ -45,6 +56,8 @@ export default async function CaseDetailPage({ searchParams }) {
           latestRun={runResult.data}
           runErrorMessage={runResult.errorMessage}
           emailDrafts={data.emailDrafts}
+          interactions={interactions}
+          evidences={data.evidences ?? []}
         />
         <div className="grid gap-6 @3xl:grid-cols-2">
           <ConceptCard title="사건 타임라인">
@@ -52,8 +65,28 @@ export default async function CaseDetailPage({ searchParams }) {
             <ConceptLink href={{ pathname: '/cases/detail/timeline', query: { id } }}>
               자세히 보기 →
             </ConceptLink>
+            <ConceptLink href={{ pathname: '/cases/detail/runs', query: { id } }}>
+              지휘자 실행 목록 →
+            </ConceptLink>
+            {(processHistory.length > 0 || histories.errorMessage) && (
+              <details className="mt-4 border-t border-gre-border pt-3 text-sm">
+                <summary className="cursor-pointer font-medium">상태 변경 상세</summary>
+                {histories.errorMessage && <p role="alert" className="mt-2">{histories.errorMessage}</p>}
+                <ol className="mt-2 divide-y divide-gre-border">
+                  {processHistory.map((item) => (
+                    <li key={item.id} className="py-2">
+                      <p>{item.description || getCaseStatusLabel(item.status)}</p>
+                      <time dateTime={item.createdAt} className="text-gre-muted">
+                        {formatTimelineDate(item.createdAt)}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
           </ConceptCard>
           <ConceptCard title="증빙 및 정책 근거">
+            <CasePolicyReview result={policyReview} />
             <p className="mb-4 text-sm text-gre-muted">거래 증빙 자료와 분석 상태를 확인하세요.</p>
             <ConceptLink href={{ pathname: '/cases/detail/evidence', query: { id } }}>
               증빙·정책 근거 확인

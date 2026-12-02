@@ -1,12 +1,16 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { ConceptCard, ConceptLink } from '@/components/ui/ConceptLayout';
 import { getApiErrorMessage } from '@/lib/api/getApiErrorMessage';
 import { getRefundDraft, getServerRefundDraft, setRefundDraft, subscribeToRefundDraft }
   from '@/features/home/refundDraft';
 import { createCase } from './api/caseRegistrationApi';
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png'];
+const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
+const MAX_TOTAL_PHOTO_SIZE = 50 * 1024 * 1024;
 
 const TYPES = [
   ['REFUND_DELAY', '환불 지연'],
@@ -17,18 +21,55 @@ const TYPES = [
 
 export default function CaseRegistration() {
   const router = useRouter();
+  const containerRef = useRef(null);
   const draft = useSyncExternalStore(subscribeToRefundDraft, getRefundDraft, getServerRefundDraft);
   const [type, setType] = useState(TYPES[0][0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResultUnknown, setIsResultUnknown] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [photos, setPhotos] = useState(() =>
+    Array.from(draft?.files ?? []).map((file, index) => ({
+      id: 'initial-' + index, file,
+    })));
+  const [photoError, setPhotoError] = useState('');
+  function handleAttach(event) {
+    const selected = Array.from(event.currentTarget.files);
+    const valid = selected.filter((file) => PHOTO_TYPES.includes(file.type)
+      && file.size > 0 && file.size <= MAX_PHOTO_SIZE);
+    setPhotoError(valid.length === selected.length
+      ? '' : '사진은 파일당 10MB 이하의 비어 있지 않은 JPG·PNG 파일만 선택할 수 있습니다.');
+    setPhotos((previous) => [...previous, ...valid.map((file) => ({
+      id: crypto.randomUUID(), file,
+    }))]);
+    event.currentTarget.value = '';
+  }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+  function handleRemovePhoto(id) {
+    setPhotos((previous) => previous.filter((photo) => photo.id !== id));
+  }
+
+  async function handleSubmit() {
     if (isSubmitting || isResultUnknown) return;
 
-    const values = new FormData(event.currentTarget);
-    const readValue = (name) => String(values.get(name) ?? '').trim();
+    if (photos.some(({ file }) => !PHOTO_TYPES.includes(file.type)
+      || file.size <= 0 || file.size > MAX_PHOTO_SIZE)) {
+      setPhotoError('사진은 파일당 10MB 이하의 비어 있지 않은 JPG·PNG 파일만 선택할 수 있습니다.');
+      return;
+    }
+
+    if (photos.reduce((total, { file }) => total + file.size, 0) > MAX_TOTAL_PHOTO_SIZE) {
+      setPhotoError('첨부 사진의 전체 크기는 50MB 이하여야 합니다.');
+      return;
+    }
+    setPhotoError('');
+    const container = containerRef.current;
+    const fields = [...container.querySelectorAll('input, textarea')];
+    const invalidField = fields.find((field) => !field.checkValidity());
+    if (invalidField) {
+      invalidField.reportValidity();
+      return;
+    }
+    const readValue = (name) => container.querySelector(`[name="${name}"]`).value.trim();
     setIsSubmitting(true);
     setErrorMessage('');
     try {
@@ -39,11 +80,11 @@ export default function CaseRegistration() {
         purchaseSite: readValue('site'),
         orderNumber: readValue('orderNumber'),
         purchaseDate: readValue('date'),
-        paymentAmount: readValue('amount'),
+        paymentAmount: Number(readValue('amount')),
         requirement: readValue('description'),
-      });
-      router.push(`/cases/detail?id=${caseId}`);
+      }, photos.map(({ file }) => file));
       setRefundDraft(null);
+      router.push(`/cases/detail?id=${caseId}`);
     } catch (error) {
       const isUnconfirmed = !error?.status || error.status >= 500;
       setIsResultUnknown(isUnconfirmed);
@@ -56,9 +97,10 @@ export default function CaseRegistration() {
 
   return (
     <>
-      <form onSubmit={handleSubmit}
+      <div ref={containerRef}
         className="grid items-start gap-6 @4xl:grid-cols-[1.65fr_1fr]">
         <ConceptCard title="01 사건 정보">
+          <fieldset disabled={isSubmitting || isResultUnknown}>
           <fieldset className="mb-4">
             <legend className="mb-2 text-sm font-semibold">지원 분쟁 유형</legend>
             <div className="flex flex-wrap gap-2">
@@ -89,8 +131,8 @@ export default function CaseRegistration() {
             <label className="gre-label">구매일 *<input className="gre-field" name="date" required
               type="date" defaultValue={draft?.date} /></label>
             <label className="gre-label">결제금액 (KRW) *
-              <input className="gre-field" name="amount" required min="1" max="9999999999999.99"
-                step="0.01" type="number"
+              <input className="gre-field" name="amount" required min="1" max="9007199254740991"
+                step="1" type="number"
                 defaultValue={draft?.amount} placeholder="금액을 원 단위로 입력하세요" />
             </label>
             <label className="gre-label @xl:col-span-2">사건 설명 및 요청사항 *
@@ -101,7 +143,7 @@ export default function CaseRegistration() {
           </div>
           <p className="mt-3 text-xs text-gre-muted">* 필수 항목을 확인해 주세요.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button className="gre-button gre-button-primary" type="submit"
+            <button className="gre-button gre-button-primary" type="button" onClick={handleSubmit}
               disabled={isSubmitting || isResultUnknown}>
               {isSubmitting ? '등록 중…' : '사건 저장 및 AI 분석 시작'}
             </button>
@@ -109,11 +151,38 @@ export default function CaseRegistration() {
           </div>
           {errorMessage && <p role="alert" className="mt-3 text-sm text-red-700">{errorMessage}</p>}
           {isResultUnknown && <ConceptLink href="/cases">내 사건 확인</ConceptLink>}
+          </fieldset>
         </ConceptCard>
         <ConceptCard title="02 증빙 첨부">
-          <p className="text-sm text-gre-muted">증빙 업로드는 아직 준비 중이에요.</p>
-          {draft?.files?.length > 0 && (
-            <p className="mt-2 text-sm">미리 선택한 파일 {draft.files.length}개는 사건 등록에 포함되지 않아요.</p>
+          <p className="text-sm text-gre-muted">
+            주문 확인서·결제 내역·상품 상태 등의 사진을 선택하세요. 사진 첨부는 선택 사항입니다.
+          </p>
+          <label className="gre-label mt-4">증빙 사진 선택
+            <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple
+              className="gre-field" onChange={handleAttach}
+              disabled={isSubmitting || isResultUnknown}
+              aria-invalid={Boolean(photoError)}
+              aria-describedby={photoError ? 'evidence-photo-help evidence-photo-error' : 'evidence-photo-help'} />
+          </label>
+          <p id="evidence-photo-help" className="mt-2 text-xs text-gre-muted">
+            JPG·PNG · 파일당 최대 10MB · 전체 최대 50MB
+          </p>
+          {photoError && <p id="evidence-photo-error" role="alert"
+            className="mt-2 text-sm text-red-700">{photoError}</p>}
+          {photos.length > 0 && (
+            <ul aria-label="선택한 증빙 사진" className="mt-3 space-y-2 text-sm">
+              {photos.map(({ id, file }) => (
+                <li key={id} className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 wrap-anywhere">
+                    <span>{file.name}</span>
+                  </div>
+                  <button type="button" className="gre-button shrink-0"
+                    disabled={isSubmitting || isResultUnknown}
+                    aria-label={`${file.name} 선택 취소`}
+                    onClick={() => handleRemovePhoto(id)}>삭제</button>
+                </li>
+              ))}
+            </ul>
           )}
           <p className="mt-4 text-sm font-semibold">공식 정책 원문은 직접 올리지 않아도 돼요.</p>
           <div className="mt-4 rounded-xl bg-gre-canvas p-4">
@@ -121,7 +190,7 @@ export default function CaseRegistration() {
             <p className="mt-2 text-xs text-gre-muted">불필요한 개인정보는 가려주세요.</p>
           </div>
         </ConceptCard>
-      </form>
+      </div>
     </>
   );
 }

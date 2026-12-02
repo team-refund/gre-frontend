@@ -3,7 +3,9 @@ const STATUS_LABELS = {
   ANALYZING: '분석 중',
   NEED_USER_INFO: '추가 정보 입력 대기',
   WAITING_APPROVAL: '승인 대기',
+  WAITING_SEND: '발송 대기',
   IN_PROGRESS: '대응 중',
+  WAITING_REFUND: '환불 확인 대기',
   RESOLVED: '해결됨',
   CLOSED: '종료',
 };

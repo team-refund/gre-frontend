@@ -1,13 +1,20 @@
 import Link from 'next/link';
+import { getCases } from '@/features/cases/api/caseApi';
 
-const EXAMPLE_CASE_COUNTS = [
-  { label: '전체 사건', count: '05', description: '나의 모든 환불 요청' },
-  { label: '대응 중', count: '02', description: '초안 승인 · 판매자 회신' },
-  { label: '승인 필요', count: '01', description: '영문 이메일 발송 승인' },
-  { label: '환불 확인 대기', count: '01', description: '실제 입금 여부 확인' },
-];
+export default async function RefundCaseSummary() {
+  const results = await Promise.all(
+    [undefined, 'WAITING_APPROVAL', 'RESOLVED', 'CLOSED'].map((status) => getCases(0, status)),
+  );
+  if (results.some((result) => !result.data)) return null;
 
-export default function RefundCaseSummary() {
+  const [all, approval, resolved, closed] = results.map((result) => result.data.totalElements);
+  const finished = resolved + closed;
+  const counts = [
+    { label: '전체 사건', count: all, description: '나의 모든 환불 요청' },
+    { label: '진행 중', count: Math.max(0, all - finished), description: '등록 · 분석 · 대응 중인 사건' },
+    { label: '승인 대기', count: approval, description: '확인과 승인이 필요한 사건' },
+    { label: '해결·종료', count: finished, description: '해결되거나 종료된 사건' },
+  ];
   return (
     <section className="mt-7" aria-labelledby="case-status-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -19,30 +26,17 @@ export default function RefundCaseSummary() {
         </Link>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-3 @3xl:grid-cols-4 @3xl:gap-4">
-        {EXAMPLE_CASE_COUNTS.map(({ label, count, description }) => (
+        {counts.map(({ label, count, description }) => (
           <div
             key={label}
             className="rounded-[10px] border border-gre-border bg-white p-4 @3xl:p-6"
           >
             <dt className="text-xs text-gre-muted">{label}</dt>
-            <dd className="mt-3 text-[32px] leading-9 font-bold">{count}</dd>
+            <dd className="mt-3 text-[32px] leading-9 font-bold">{count.toLocaleString('ko-KR')}</dd>
             <dd className="mt-2 text-xs text-gre-muted">{description}</dd>
           </div>
         ))}
       </dl>
-      <div className="mt-5 flex min-h-[88px] flex-wrap items-center justify-between gap-4
-        rounded-xl bg-gre-selection px-5 py-4">
-        <div>
-          <p className="font-bold">확인이 필요한 이메일이 1건 있어요.</p>
-          <p className="mt-2 text-xs text-gre-muted">
-            해외 주문 환불 지연 / 초안 v3의 내용을 검토해 주세요.
-          </p>
-        </div>
-        <Link href="/cases" className="rounded-xl bg-gre-accent px-4 py-3 text-sm font-medium
-          text-white hover:brightness-95">
-          초안 검토하기 →
-        </Link>
-      </div>
     </section>
   );
 }

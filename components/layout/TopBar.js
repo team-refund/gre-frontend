@@ -33,9 +33,9 @@ export default function TopBar({
           aria-controls={menuId}
           aria-expanded={isMenuOpen}
           aria-label={isMenuOpen ? '메인 메뉴 닫기' : '메인 메뉴 열기'}
-          className={`grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg
+          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg
             text-gre-text hover:bg-gre-selection focus-visible:outline-2
-            focus-visible:outline-gre-accent ${isHome && isMenuOpen ? '@4xl:hidden' : ''}`}
+            focus-visible:outline-gre-accent"
         >
           <svg
             aria-hidden="true"

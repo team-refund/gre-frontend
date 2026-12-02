@@ -1,8 +1,9 @@
 import Link from 'next/link';
 
 import { ConceptCard } from '@/components/ui/ConceptLayout';
+import CaseLifecycleActions from './CaseLifecycleActions';
 
-export default function CaseEmailMessageCard({ message, errorMessage, closeHref }) {
+export default function CaseEmailMessageCard({ caseId, caseStatus, message, errorMessage, closeHref }) {
   return (
     <ConceptCard className="mt-6">
       <header className="mb-3 flex items-center justify-between gap-3">
@@ -29,6 +30,9 @@ export default function CaseEmailMessageCard({ message, errorMessage, closeHref 
           <p className="mt-4 wrap-anywhere whitespace-pre-wrap border-t border-gre-border pt-4 text-sm">
             {message.body || '본문이 없습니다.'}
           </p>
+          {caseStatus === 'IN_PROGRESS' && message.direction === 'INBOUND' && (
+            <CaseLifecycleActions caseId={caseId} status={caseStatus} messageId={message.messageId} />
+          )}
         </>
       )}
     </ConceptCard>
