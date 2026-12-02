@@ -134,6 +134,16 @@ export async function getCaseRun(caseId, runId) {
   return result;
 }
 
+export async function getCaseRuns(caseId, page) {
+  const fallback = '지휘자 실행 목록을 불러오지 못했어요.';
+  const result = await getCaseResource(
+    `/api/cases/${encodeURIComponent(caseId)}/runs`, { page, size: 20 }, fallback,
+  );
+  if (result.errorMessage) return result;
+  return Array.isArray(result.data?.items) && Number.isSafeInteger(result.data.total)
+    ? result : { errorMessage: fallback };
+}
+
 export async function getCaseEmailMessages(caseId, page = 0) {
   const path = `/api/cases/${encodeURIComponent(caseId)}/email-messages`;
   const result = await getCaseResource(path, { page, size: 20 }, EMAIL_MESSAGES_LOAD_FAILED);

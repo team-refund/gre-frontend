@@ -4,6 +4,7 @@ import CaseInteractionForm from './CaseInteractionForm';
 import CaseRequirementCard from './CaseRequirementCard';
 import CaseRunSteps from './CaseRunSteps';
 import CaseRunEvents from './CaseRunEvents';
+import CaseRunRetry from './CaseRunRetry';
 
 const RUN_STATUS = {
   PENDING: '대기 중',
@@ -16,6 +17,7 @@ const RUN_STATUS = {
 const DRAFT_STATUS = {
   DRAFT: '초안',
   FINALIZED: '확정',
+  SENT: '발송 완료',
 };
 
 function draftHref(draftId) {
@@ -85,8 +87,9 @@ export default function CaseDetailActivity({
                   : '상태 확인 필요'}
               </ConceptBadge>
               {latestRun.status === 'FAILED' && <p>최근 지휘자 실행에 실패했어요.</p>}
-              {latestRun.status === 'FAILED' && latestRun.retryable && (
-                <p className="text-gre-muted">일시적인 오류예요. 잠시 후 요구사항을 수정하여 다시 요청할 수 있어요.</p>
+              {latestRun.status === 'FAILED' && latestRun.retryable
+                && !['RESOLVED', 'CLOSED'].includes(status) && (
+                <CaseRunRetry key={latestRun.id} runId={latestRun.id} />
               )}
               {latestRun.status === 'CANCELLED' && (
                 <p className="text-gre-muted">새 요청으로 대체되어 실행이 취소되었어요.</p>

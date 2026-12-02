@@ -47,10 +47,9 @@ export default function CaseTimelineFeed({
               >
                 <div className="min-w-0">
                   <p className="wrap-anywhere font-medium">
-                    {message ? message.subject || '제목 없음' : label}
+                    {message ? getEmailDirectionLabel(message.direction) : label}
                   </p>
                   <p className="mt-1 text-gre-muted">
-                    {message && `${getEmailDirectionLabel(message.direction)} · `}
                     <time dateTime={date ?? undefined}>{formatTimelineDate(date)}</time>
                   </p>
                 </div>
@@ -76,6 +75,8 @@ export default function CaseTimelineFeed({
       </ConceptCard>
       {selectedMessage && (
         <CaseEmailMessageCard
+          caseId={caseId}
+          caseStatus={caseDetail.status}
           message={selectedMessage.data}
           errorMessage={selectedMessage.errorMessage}
           closeHref={getTimelineHref()}

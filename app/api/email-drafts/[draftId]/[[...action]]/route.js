@@ -1,7 +1,7 @@
 import { proxyError, relayBackendResponse, requestBackend } from '@/lib/api/sessionProxy';
 
 const EMAIL_DRAFT_ROUTES = {
-  GET: new Set(['', 'send-attempts']),
+  GET: new Set(['', 'send-attempts', 'reply-threads']),
   PUT: new Set(['']),
   POST: new Set(['approve', 'reopen', 'send', 'messages']),
 };
@@ -14,7 +14,7 @@ async function handleEmailDraftRequest(request, { params }) {
   }
 
   const path = route ? `/api/email-drafts/${draftId}/${route}` : `/api/email-drafts/${draftId}`;
-  return relayBackendResponse(await requestBackend(request, path));
+  return relayBackendResponse(await requestBackend(request, `${path}${request.nextUrl.search}`));
 }
 
 export { handleEmailDraftRequest as GET, handleEmailDraftRequest as POST, handleEmailDraftRequest as PUT };

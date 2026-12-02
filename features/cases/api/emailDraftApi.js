@@ -26,10 +26,17 @@ export async function updateEmailDraft(draftId, draft) {
   return data;
 }
 
-export async function sendEmailDraft(draftId, requestKey) {
+export async function getEmailReplyThreads(draftId, page, signal) {
+  const { data } = await httpClient(`/api/email-drafts/${draftId}/reply-threads`, {
+    params: { page }, signal,
+  });
+  return data;
+}
+
+export async function sendEmailDraft(draftId, requestKey, replyThreadId) {
   const { data } = await httpClient(`/api/email-drafts/${draftId}/send`, {
     method: 'POST',
-    data: { requestKey },
+    data: { requestKey, ...(replyThreadId ? { replyThreadId } : {}) },
   });
   return data;
 }

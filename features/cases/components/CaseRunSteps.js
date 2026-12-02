@@ -5,6 +5,7 @@ const STEP_LABELS = {
   EVIDENCE_ANALYSIS: '사진 분석 AI · 첨부 증빙 검토',
   CASE_REVIEW: '사건 검토 AI · 사건·이메일·증빙 정보 검토',
   POLICY_REVIEW: '정책 검토 · 환불 정책 검색 및 근거 정리',
+  EMAIL_DRAFT: '이메일 초안 AI · 판매자에게 보낼 초안 작성',
 };
 
 const STATUS_LABELS = {
