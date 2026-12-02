@@ -7,8 +7,10 @@ import { HttpError } from '@/lib/api/httpError';
 const SAVED_PREVIEW_KEY = 'gre.email-draft-preview';
 
 const DRAFT_STATUS = {
-  generated: '초안 생성 완료',
+  generated: '최초 초안 생성 완료',
   revised: 'AI 수정 완료',
+  clarification: '수정 지시 확인 필요',
+  unchanged: '변경 없음',
   restored: '저장한 초안 불러옴',
   edited: '저장되지 않은 변경',
   saved: '이 브라우저에 저장됨',
@@ -29,6 +31,9 @@ async function streamDraft(revision, onSummary) {
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     throw new HttpError({ status: response.status, data });
+  }
+  if (response.headers.get('content-type')?.includes('application/json')) {
+    return response.json();
   }
   if (!response.body) throw new Error('초안 수정 응답이 비어 있어요.');
 
@@ -71,7 +76,9 @@ export default function GeneratedDraftFields() {
   const [isRevising, setIsRevising] = useState(false);
 
   const isWorking = isRevising || !draft;
-  const statusLabel = isRevising ? 'AI 수정 중…' : draft ? draftStatus : '초안 생성 중…';
+  const statusLabel = isRevising
+    ? 'AI 수정 중'
+    : draft ? draftStatus : '초안 최초 생성 중';
   const canSave = Boolean(draft?.subject.trim() && draft?.body.trim()) && !isRevising;
 
   useEffect(() => {
@@ -142,11 +149,15 @@ export default function GeneratedDraftFields() {
         setAssistantMessage,
       );
       if (data.clarificationRequired) {
+        setDraftStatus(DRAFT_STATUS.clarification);
         setAssistantMessage(data.summary || '어떤 부분을 어떻게 수정할지 다시 알려 주세요.');
-      } else {
+      } else if (data.subject !== draft.subject || data.body !== draft.body) {
         setDraft(data);
         setDraftStatus(DRAFT_STATUS.revised);
         setAssistantMessage(data.summary || '초안을 수정했습니다.');
+      } else {
+        setDraftStatus(DRAFT_STATUS.unchanged);
+        setAssistantMessage('제목과 본문에 반영할 변경이 없어요.');
       }
       setInstructions('');
     } catch (failure) {
@@ -192,16 +203,16 @@ export default function GeneratedDraftFields() {
         {error && <p role="alert" className="mt-3 text-sm">{error}</p>}
       </ConceptCard>
       <ConceptCard title="최신 영문 이메일">
-        <div role="status" className="mb-3 min-h-6">
+        <p role="status" aria-atomic="true" className="mb-3 flex min-h-6 items-center gap-2 text-sm text-gre-muted">
           {!error && (
-            <span className="inline-flex items-center gap-2 text-sm font-medium text-gre-muted">
-              <span aria-hidden="true" className={isWorking ? 'text-gre-accent animate-pulse' : 'text-gre-accent'}>
-                {isWorking || draftStatus === DRAFT_STATUS.edited ? '●' : '✓'}
+            <>
+              <span aria-hidden="true" className="text-gre-accent">
+                {isWorking ? '⏳' : /확인 필요|변경 없음|저장되지 않은/.test(statusLabel) ? '!' : '✓'}
               </span>
               {statusLabel}
-            </span>
+            </>
           )}
-        </div>
+        </p>
         <label className="gre-label">받는 사람
           <input className="gre-field" type="email" value={draft?.recipientEmail ?? ''} readOnly />
         </label>

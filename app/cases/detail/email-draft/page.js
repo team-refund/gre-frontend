@@ -18,7 +18,8 @@ const PREVIEW_STEPS = {
 
 export default async function EmailDraftPage({ searchParams }) {
   const { draftId, step, preview: previewMode } = await searchParams;
-  const generatePreview = process.env.NODE_ENV === 'development' && previewMode === 'generate';
+  const generatePreview = process.env.NODE_ENV === 'development'
+    && (draftId === 'DEMO-EBAY-1042' || (draftId === undefined && previewMode === 'generate'));
 
   if (typeof draftId === 'string' && /^[1-9]\d{0,18}$/.test(draftId)) {
     return (
@@ -28,7 +29,7 @@ export default async function EmailDraftPage({ searchParams }) {
       </ConceptPage>
     );
   }
-  if (draftId !== undefined) {
+  if (draftId !== undefined && !generatePreview) {
     return (
       <ConceptPage title="이메일 초안을 찾을 수 없어요"
         action={<ConceptLink href="/cases">← 내 사건</ConceptLink>} />
@@ -37,7 +38,7 @@ export default async function EmailDraftPage({ searchParams }) {
 
   const preview = Object.hasOwn(PREVIEW_STEPS, step) ? PREVIEW_STEPS[step] : null;
 
-  if (preview) {
+  if (preview && !generatePreview) {
     return (
       <ConceptPage title={preview.title} description={preview.description}
         action={<ConceptLink href={DRAFT_PATH}>← 이메일 작업</ConceptLink>}>
@@ -82,7 +83,7 @@ export default async function EmailDraftPage({ searchParams }) {
     <ConceptPage title="이메일 초안 작성·수정"
       description="해외 주문 환불 지연 · support@merchant.example"
       action={<ConceptLink href="/cases/detail">← 사건 상세</ConceptLink>}>
-      <div className="mb-5"><ConceptBadge>DRAFT · revision 3 · 예시</ConceptBadge></div>
+      <p role="status" className="mb-5 text-sm text-gre-muted">예시 초안을 작성하는 단계예요.</p>
       <div className="grid items-start gap-6 @4xl:grid-cols-[0.85fr_1.15fr]">
         <ConceptCard title="AI와 이메일 다듬기">
           <p className="text-sm text-gre-muted">작성 대화는 실제 판매자 메일과 별도로 보관됩니다.</p>

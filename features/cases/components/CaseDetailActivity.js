@@ -40,11 +40,6 @@ export default function CaseDetailActivity({
   return (
     <>
       <ConceptCard title="이메일 초안 목록" className="mb-6">
-        {process.env.NODE_ENV === 'development' && (
-          <div className="mb-4">
-            <ConceptLink href="/cases/detail/email-draft?preview=generate">샘플 초안 생성 →</ConceptLink>
-          </div>
-        )}
         {emailDrafts.length > 0 ? (
           <ul className="divide-y divide-gre-border">
             {emailDrafts.map((draft) => (
