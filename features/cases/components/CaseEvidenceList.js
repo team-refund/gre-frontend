@@ -46,15 +46,13 @@ export default function CaseEvidenceList({ evidences, caseId, isDetail = false }
                 ? EVIDENCE_TYPES[evidence.evidenceType]
                 : '유형 확인 필요'}
             </p>
-            {isDetail ? (
+            {isDetail && (
               <div className="mt-4 rounded-lg bg-gray-50 p-3">
                 <h3 className="font-semibold">사진 설명</h3>
                 <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-gre-muted">
                   {evidence.description || '아직 작성된 사진 설명이 없어요.'}
                 </p>
               </div>
-            ) : evidence.description && (
-              <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{evidence.description}</p>
             )}
           </div>
           <ConceptBadge tone={evidence.analysisStatus === 'COMPLETED' ? 'success' : 'neutral'}>
