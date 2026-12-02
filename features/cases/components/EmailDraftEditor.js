@@ -354,7 +354,7 @@ export default function EmailDraftEditor({ draftId }) {
         )}
         {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
         <div className="mt-4">
-          <ConceptLink href="/me/gmail-connections">Gmail 연결 관리</ConceptLink>
+          <ConceptLink href="/me">Gmail 연결 관리</ConceptLink>
         </div>
       </ConceptCard>
     </div>
