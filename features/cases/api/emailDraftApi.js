@@ -39,10 +39,64 @@ export async function getEmailSendAttempts(draftId, signal) {
   return data;
 }
 
-export async function requestEmailDraftRevision(draftId, revision) {
-  const { data } = await httpClient(`/api/email-drafts/${draftId}/messages`, {
+export async function requestEmailDraftRevision(draftId, revision, { onDelta, signal } = {}) {
+  const response = await fetch(`/api/email-drafts/${draftId}/messages`, {
     method: 'POST',
-    data: revision,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
+    body: JSON.stringify(revision),
+    signal,
   });
-  return data;
+
+  if (!response.ok) {
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    throw new Error(payload?.message || '초안 수정에 실패했어요.');
+  }
+
+  if (!response.body) {
+    throw new Error('스트림 응답을 읽을 수 없어요.');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result = null;
+
+  const handleLine = (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    const event = JSON.parse(trimmed);
+    if (event.type === 'delta' && event.delta) {
+      onDelta?.(event.delta);
+    } else if (event.type === 'done') {
+      result = event.result;
+    } else if (event.type === 'error') {
+      throw new Error(event.message || '초안 수정에 실패했어요.');
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      handleLine(line);
+    }
+  }
+
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    handleLine(buffer);
+  }
+
+  if (!result) {
+    throw new Error('초안 수정 결과를 받지 못했어요.');
+  }
+  return result;
 }

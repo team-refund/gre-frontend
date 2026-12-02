@@ -33,6 +33,7 @@ export default function EmailDraftEditor({ draftId }) {
   const [notice, setNotice] = useState('');
   const [instructions, setInstructions] = useState('');
   const [assistantMessage, setAssistantMessage] = useState('');
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState('');
   const [isSendUnconfirmed, setIsSendUnconfirmed] = useState(false);
 
   useEffect(() => {
@@ -58,6 +59,27 @@ export default function EmailDraftEditor({ draftId }) {
     setDraft((current) => ({ ...current, [name]: value }));
   }
 
+  function handleAddAttachment() {
+    const evidenceId = Number(selectedEvidenceId);
+    if (!canEdit || action || !evidenceId) return;
+    setNotice('');
+    setDraft((current) => {
+      const ids = current.attachmentEvidenceIds ?? [];
+      if (ids.includes(evidenceId)) return current;
+      return { ...current, attachmentEvidenceIds: [...ids, evidenceId] };
+    });
+    setSelectedEvidenceId('');
+  }
+
+  function handleRemoveAttachment(evidenceId) {
+    if (!canEdit || action) return;
+    setNotice('');
+    setDraft((current) => ({
+      ...current,
+      attachmentEvidenceIds: (current.attachmentEvidenceIds ?? []).filter((id) => id !== evidenceId),
+    }));
+  }
+
   function handleInstructionsKeyDown(event) {
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing
         || event.nativeEvent.keyCode === 229) return;
@@ -77,12 +99,18 @@ export default function EmailDraftEditor({ draftId }) {
     setError('');
     setNotice('');
     try {
-      const result = await requestEmailDraftRevision(draftId, {
-        currentSubject: draft.subject,
-        currentBody: draft.body,
-        instructions: message,
-        language: 'en',
-      });
+      const result = await requestEmailDraftRevision(
+        draftId,
+        {
+          currentSubject: draft.subject,
+          currentBody: draft.body,
+          instructions: message,
+          language: 'en',
+        },
+        {
+          onDelta: (delta) => setAssistantMessage((current) => current + delta),
+        },
+      );
       setInstructions('');
       if (result.clarificationRequired) {
         setNotice('수정 지시 확인 필요');
@@ -111,7 +139,12 @@ export default function EmailDraftEditor({ draftId }) {
     setError('');
     setNotice('');
     try {
-      const content = { to: draft.to.trim(), subject: draft.subject.trim(), body: draft.body };
+      const content = {
+        to: draft.to.trim(),
+        subject: draft.subject.trim(),
+        body: draft.body,
+        attachmentEvidenceIds: draft.attachmentEvidenceIds ?? [],
+      };
       if (shouldApprove) {
         const approved = await approveEmailDraft(draftId, content);
         setDraft((current) => ({ ...current, ...content, status: approved.status }));
@@ -177,6 +210,13 @@ export default function EmailDraftEditor({ draftId }) {
   const canEdit = draft?.status === 'DRAFT' && !attempt && !isSendUnconfirmed;
   const canRevise = canEdit && Boolean(draft.subject?.trim() && draft.body?.trim());
   const canSend = draft?.status === 'FINALIZED' && !attempt && !isSendUnconfirmed;
+  const attachmentIds = draft?.attachmentEvidenceIds ?? [];
+  const availableEvidences = draft?.availableEvidences ?? [];
+  const evidenceById = new Map(availableEvidences.map((item) => [item.id, item]));
+  const attachedEvidences = attachmentIds.map(
+    (id) => evidenceById.get(id) ?? { id, originalFilename: `증빙 #${id}` },
+  );
+  const addableEvidences = availableEvidences.filter((item) => !attachmentIds.includes(item.id));
   const stageMessage = ACTION_STAGE[action]
     || SEND_STATUS[attempt?.status]
     || (isSendUnconfirmed ? '발송 상태 확인 필요' : '')
@@ -238,9 +278,44 @@ export default function EmailDraftEditor({ draftId }) {
                     value={draft.body ?? ''} onChange={handleChange} />
                 </label>
               </fieldset>
-              {draft.attachmentEvidenceIds?.length > 0 && (
-                <p className="text-sm text-gre-muted">첨부 증빙 {draft.attachmentEvidenceIds.length}개</p>
-              )}
+              <div className="grid gap-2">
+                <p className="text-sm font-medium">첨부파일 ({attachedEvidences.length})</p>
+                {attachedEvidences.length > 0 ? (
+                  <ul className="grid gap-1.5 text-sm">
+                    {attachedEvidences.map((item) => (
+                      <li key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-gre-border bg-gre-canvas px-3 py-2">
+                        <span className="min-w-0 truncate">{item.originalFilename}</span>
+                        {canEdit && (
+                          <button type="button" className="text-xs text-gre-muted hover:text-red-700"
+                            disabled={Boolean(action)} onClick={() => handleRemoveAttachment(item.id)}>
+                            제거
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-gre-muted">첨부된 파일이 없어요.</p>
+                )}
+                {canEdit && addableEvidences.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <select className="gre-field flex-1" aria-label="추가할 첨부파일 선택"
+                      value={selectedEvidenceId} disabled={Boolean(action)}
+                      onChange={(event) => setSelectedEvidenceId(event.target.value)}>
+                      <option value="">사건 증빙에서 첨부파일 선택</option>
+                      {addableEvidences.map((item) => (
+                        <option key={item.id} value={item.id}>{item.originalFilename}</option>
+                      ))}
+                    </select>
+                    <button type="button" className="gre-button"
+                      disabled={Boolean(action) || !selectedEvidenceId}
+                      onClick={handleAddAttachment}>
+                      첨부 추가
+                    </button>
+                  </div>
+                )}
+              </div>
               {(canEdit || canSend) && (
                 <div className="flex flex-wrap gap-2">
                   {canSend ? (
