@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser } from './api/posts';
 import { BOARDS } from './boards';
@@ -148,10 +149,20 @@ export default function BoardPostDetail({ slug, postId }) {
       action={<ConceptLink href={`/community/${slug}`}>← 목록으로</ConceptLink>}>
       {post ? (
         <ConceptCard>
-          <p className="mb-4 text-xs text-gre-muted">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-gre-muted">
             작성자: {post.authorId} · 조회: {post.viewCount} ·{' '}
             {new Date(post.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
           </p>
+          {isPostAuthor && (
+            <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-gre-muted">
+              <Link className="py-1 hover:underline"
+                href={`/community/create-post?board=${slug}&postId=${postId}`}>수정</Link>
+              <span aria-hidden="true">·</span>
+              <button className="py-1 hover:underline" onClick={handleDeletePost}>삭제</button>
+            </div>
+          )}
+          </div>
           {slug === 'question-posts' && isPostAuthor && (
             <p className="mb-4 text-xs text-gre-muted">
               {[
@@ -161,24 +172,31 @@ export default function BoardPostDetail({ slug, postId }) {
             </p>
           )}
           {slug === 'dispute-posts' && (
-            <p className="mb-4 text-xs text-gre-muted">
-              {[
-                post.merchantName && `판매자: ${post.merchantName}`,
-                post.purchaseSite && `구매 사이트: ${post.purchaseSite}`,
-                post.disputeType && `피해 유형: ${post.disputeType}`,
-                post.resolutionStatus && `해결 상태: ${RESOLUTION_LABELS[post.resolutionStatus] ?? post.resolutionStatus}`,
-              ].filter(Boolean).join(' · ')}
-            </p>
+              <dl aria-label="피해사례 정보"
+                className="mb-5 grid grid-cols-2 gap-x-8 gap-y-3 border-b border-gre-border pb-5 text-sm leading-5">
+                {[
+                  ['판매자', post.merchantName],
+                  ['피해 유형', post.disputeType],
+                  ['구매 사이트', post.purchaseSite],
+                  ['해결 상태', RESOLUTION_LABELS[post.resolutionStatus] ?? post.resolutionStatus],
+                ].filter(([, value]) => value).map(([label, value]) => (
+                  <div key={label} className="flex min-w-0 items-start gap-2">
+                    <dt className="shrink-0 font-medium">{label}:</dt>
+                    <dd className="min-w-0 wrap-anywhere">
+                      {label === '해결 상태' ? (
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          post.resolutionStatus === 'RESOLVED'
+                            ? 'bg-green-50 text-green-700'
+                            : 'bg-orange-50 text-orange-700'}`}>
+                          {value}
+                        </span>
+                      ) : value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
           )}
           <p className="mt-4 min-h-32 whitespace-pre-wrap text-sm leading-7">{post.content}</p>
-          {isPostAuthor && <div className="mt-4 flex gap-2">
-            {slug === 'question-posts' && (
-              <button className="gre-button"
-                onClick={() => handleQuestionStatus('OPEN', null)}>질문 다시 열기 · 채택 취소</button>
-            )}
-            <ConceptLink href={`/community/create-post?board=${slug}&postId=${postId}`}>수정</ConceptLink>
-            <button className="gre-button" onClick={handleDeletePost}>삭제</button>
-          </div>}
         </ConceptCard>
       ) : <p role="status">{message}</p>}
       <ConceptCard className="mt-6" title="댓글">

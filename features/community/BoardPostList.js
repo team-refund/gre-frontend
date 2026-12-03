@@ -17,6 +17,12 @@ export default function BoardPostList({ slug, pageNo }) {
   const [result, setResult] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const totalPageNo = result?.pager.totalPageNo ?? 0;
+  const firstPageNo = Math.floor((pageNo - 1) / 5) * 5 + 1;
+  const pageNumbers = Array.from(
+    { length: Math.max(0, Math.min(5, totalPageNo - firstPageNo + 1)) },
+    (_, index) => firstPageNo + index,
+  );
 
   useEffect(() => {
     let isActive = true;
@@ -44,6 +50,7 @@ export default function BoardPostList({ slug, pageNo }) {
     <ConceptPage title={board.title} description={board.description}
       action={<ConceptLink href={`/community/create-post?board=${slug}`} primary>＋ 글쓰기</ConceptLink>}>
       <nav aria-label="게시판 분류" className="mb-6 flex flex-wrap gap-2">
+        <Link href="/community" className="gre-button">커뮤니티 홈</Link>
         {BOARDS.map((item) => (
           <Link key={item.slug} href={`/community/${item.slug}`}
             aria-current={item.slug === slug ? 'page' : undefined}
@@ -82,13 +89,27 @@ export default function BoardPostList({ slug, pageNo }) {
             {result?.data.length === 0 && <p className="py-6">게시글이 없습니다.</p>}
             {result?.pager.totalPageNo > 1 && (
               <nav aria-label="게시글 페이지" className="mt-5 flex justify-center gap-2">
-                {pageNo > 1 && (
-                  <ConceptLink href={`/community/${slug}?pageNo=${pageNo - 1}`}>이전</ConceptLink>
-                )}
-                <span className="gre-button">{pageNo} / {result.pager.totalPageNo}</span>
-                {pageNo < result.pager.totalPageNo && (
-                  <ConceptLink href={`/community/${slug}?pageNo=${pageNo + 1}`}>다음</ConceptLink>
-                )}
+                {[
+                  { text: '|<', label: '첫 페이지', target: 1, disabled: pageNo === 1 },
+                  { text: '<', label: '이전 페이지', target: pageNo - 1, disabled: pageNo === 1 },
+                  ...pageNumbers.map((number) => ({
+                    text: String(number), label: `${number}페이지`, target: number,
+                    current: number === pageNo,
+                  })),
+                  { text: '>', label: '다음 페이지', target: pageNo + 1, disabled: pageNo === totalPageNo },
+                  { text: '>|', label: '마지막 페이지', target: totalPageNo, disabled: pageNo === totalPageNo },
+                ].map(({ text, label, target, disabled, current }) => (
+                  disabled ? (
+                    <span key={label} aria-label={label} aria-disabled="true"
+                      className="gre-button opacity-40">{text}</span>
+                  ) : (
+                    <Link key={label} href={`/community/${slug}?pageNo=${target}`}
+                      aria-label={label} aria-current={current ? 'page' : undefined}
+                      className={current ? 'gre-button gre-button-primary' : 'gre-button'}>
+                      {text}
+                    </Link>
+                  )
+                ))}
               </nav>
             )}
           </>
