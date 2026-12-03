@@ -356,17 +356,17 @@ export default function EmailDraftEditor({ draftId }) {
                 <fieldset disabled={!canEdit || Boolean(action)} className="grid min-w-0 gap-4">
                   <label className="gre-label">
                     받는 사람
-                    <input className="gre-field" name="to" type="email" required maxLength={255}
+                    <input className="gre-field border-gre-accent/30 focus:border-gre-accent" name="to" type="email" required maxLength={255}
                       value={draft.to ?? ''} onChange={handleChange} />
                   </label>
                   <label className="gre-label">
                     제목
-                    <input className="gre-field" name="subject" required maxLength={255}
+                    <input className="gre-field border-gre-accent/30 focus:border-gre-accent" name="subject" required maxLength={255}
                       value={draft.subject ?? ''} onChange={handleChange} />
                   </label>
                   <label className="gre-label">
                     본문
-                    <textarea className="gre-field" name="body" required rows={14} maxLength={20000}
+                    <textarea className="gre-field border-gre-accent/30 focus:border-gre-accent" name="body" required rows={14} maxLength={20000}
                       value={draft.body ?? ''} onChange={handleChange} />
                   </label>
                 </fieldset>
@@ -486,7 +486,7 @@ export default function EmailDraftEditor({ draftId }) {
             <EmailDraftCard title={`첨부파일 (${attachedEvidences.length})`}>
               <div className="grid gap-3">
                 {attachedEvidences.length > 0 ? (
-                  <ul className="divide-y divide-gre-border rounded-lg border border-gre-border text-sm">
+                  <ul className="divide-y divide-gre-border rounded-lg border border-gre-accent/30 text-sm">
                     {attachedEvidences.map((item) => (
                       <li key={item.id}
                         className="flex min-w-0 items-center gap-2 px-3 py-2">
@@ -509,7 +509,7 @@ export default function EmailDraftEditor({ draftId }) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="rounded-lg bg-gre-canvas px-3 py-2.5 text-xs text-gre-muted">
+                  <p className="rounded-lg border border-gre-accent/30 bg-gre-canvas px-3 py-2.5 text-xs text-gre-muted">
                     {canEdit && availableEvidences.length === 0
                       ? '첨부할 사건 증빙이 없어요.' : '첨부된 파일이 없어요.'}
                   </p>
@@ -521,7 +521,7 @@ export default function EmailDraftEditor({ draftId }) {
                 )}
                 {canEdit && addableEvidences.length > 0 && (
                   <div className="flex min-w-0 items-center gap-2">
-                    <select className="gre-field min-w-0 flex-1 truncate"
+                    <select className="gre-field min-w-0 flex-1 truncate border-gre-accent/30 focus:border-gre-accent"
                       aria-label="추가할 첨부파일 선택"
                       value={selectedEvidenceId} disabled={Boolean(action)}
                       onChange={(event) => setSelectedEvidenceId(event.target.value)}>
@@ -542,7 +542,7 @@ export default function EmailDraftEditor({ draftId }) {
               <EmailDraftCard title="AI와 이메일 다듬기">
                 <form onSubmit={handleRevisionSubmit}>
                   <label className="gre-label">수정할 내용을 입력하세요.
-                    <textarea className="gre-field min-h-24"
+                    <textarea className="gre-field min-h-24 border-gre-accent/30 focus:border-gre-accent"
                       value={instructions} onChange={(event) => setInstructions(event.target.value)}
                       onKeyDown={handleInstructionsKeyDown} maxLength={2000} required
                       disabled={Boolean(action) || !canRevise} />
@@ -562,8 +562,8 @@ export default function EmailDraftEditor({ draftId }) {
                   {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
                 </form>
                 {assistantMessage && (
-                  <div className="mt-3 rounded-xl bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
-                    <p className="mb-2 text-xs font-semibold text-gre-accent">GRE 작성 AI</p>
+                  <div className="mt-3 rounded-xl border border-gre-accent/30 bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
+                    <p className="mb-2 text-xs font-semibold text-gre-accent">이메일 작성 도우미</p>
                     <p className="whitespace-pre-wrap">{assistantMessage}</p>
                   </div>
                 )}

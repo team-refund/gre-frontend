@@ -106,7 +106,7 @@ Best regards,`} /></label>
               환불 진행 상황을 정중하게 재확인하는 메일로 수정해 줘.
             </div>
             <div className="mt-3 rounded-xl bg-gre-selection p-4 text-sm">
-              <p className="mb-2 text-xs font-semibold text-gre-accent">GRE 작성 AI</p>
+              <p className="mb-2 text-xs font-semibold text-gre-accent">이메일 작성 도우미</p>
               확인된 주문 정보와 정책 근거를 유지하며 정중한 표현으로 수정했습니다.
             </div>
             <label className="gre-label mt-4">수정할 내용을 입력하세요.
