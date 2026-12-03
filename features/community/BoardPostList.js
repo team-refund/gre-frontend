@@ -79,6 +79,12 @@ export default function BoardPostList({ slug, pageNo }) {
                       </ConceptBadge>
                     )}
                   </div>
+                  {post.contentPreview && (
+                    <p className="mt-1 truncate text-sm text-gre-muted">
+                      {Array.from(post.contentPreview).slice(0, 30).join('')}
+                      {Array.from(post.contentPreview).length > 30 ? '…' : ''}
+                    </p>
+                  )}
                   <p className="mt-2 text-xs text-gre-muted">
                     작성자: {post.authorId} · 조회: {post.viewCount} · 작성일: {' '}
                     {new Date(post.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
