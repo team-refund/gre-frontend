@@ -44,10 +44,10 @@ export async function createComment(boardType, postId, content) {
   return response.data;
 }
 
-export async function listComments(boardType, postId) {
+export async function listComments(boardType, postId, pageNo = 1) {
   const response = await httpClient(
     `/api/community/${encodeURIComponent(boardType)}/posts/${encodeURIComponent(postId)}/comments`,
-    { method: 'GET' },
+    { method: 'GET', params: { pageNo } },
   );
   return response.data;
 }

@@ -24,6 +24,7 @@ const QUESTION_STATUS_LABELS = {
 };
 
 export default function BoardPostDetail({ slug, postId }) {
+  const commentLabel = slug === 'question-posts' ? '답변' : '댓글';
   const router = useRouter();
   const postRequest = useRef(null);
   const [editingCommentId, setEditingCommentId] = useState(null);
@@ -33,12 +34,15 @@ export default function BoardPostDetail({ slug, postId }) {
   const [currentUserId, setCurrentUserId] = useState(null);
   const isPostAuthor = currentUserId !== null && currentUserId === post?.authorId;
   const [comments, setComments] = useState(null);
+  const [commentPager, setCommentPager] = useState(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const commentRequest = useRef(false);
   const [content, setContent] = useState('');
   const [contentError, setContentError] = useState('');
   const [editedContentError, setEditedContentError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
-  const [commentMessage, setCommentMessage] = useState('댓글을 불러오는 중입니다.');
+  const [commentMessage, setCommentMessage] = useState('');
   const [message, setMessage] = useState('게시글을 불러오는 중입니다.');
   useEffect(() => {
     let isActive = true;
@@ -69,19 +73,56 @@ export default function BoardPostDetail({ slug, postId }) {
     async function loadComments() {
       try {
         const data = await listComments(BOARD_TYPES[slug], postId);
-        if (isActive) setComments(data);
+        if (isActive) {
+          setComments(data.data);
+          setCommentPager(data.pager);
+        }
       } catch {
-        if (isActive) setCommentMessage('댓글을 불러오지 못했습니다.');
+        if (isActive) setCommentMessage(`${commentLabel}을 불러오지 못했습니다.`);
       }
     }
     loadComments();
     return () => { isActive = false; };
-  }, [slug, postId]);
+  }, [slug, postId, commentLabel]);
+  async function refreshComments() {
+    const first = await listComments(BOARD_TYPES[slug], postId, 1);
+    const lastPage = Math.max(1, Math.min(commentPager?.pageNo ?? 1, first.pager.totalPageNo));
+    const refreshed = [...first.data];
+    let pager = first.pager;
+    for (let pageNo = 2; pageNo <= lastPage; pageNo++) {
+      const next = await listComments(BOARD_TYPES[slug], postId, pageNo);
+      refreshed.push(...next.data);
+      pager = next.pager;
+    }
+    setComments(refreshed);
+    setCommentPager(pager);
+  }
+
+  async function handleLoadMore() {
+    if (commentRequest.current || !commentPager || commentPager.pageNo >= commentPager.totalPageNo) return;
+    commentRequest.current = true;
+    setIsLoadingMore(true);
+    setCommentMessage('');
+    try {
+      const next = await listComments(BOARD_TYPES[slug], postId, commentPager.pageNo + 1);
+      setComments((previous) => {
+        const combined = new Map(previous.map((comment) => [comment.commentId, comment]));
+        next.data.forEach((comment) => combined.set(comment.commentId, comment));
+        return [...combined.values()];
+      });
+      setCommentPager(next.pager);
+    } catch {
+      setCommentMessage(`${commentLabel}을 더 불러오지 못했습니다. 다시 시도해 주세요.`);
+    } finally {
+      commentRequest.current = false;
+      setIsLoadingMore(false);
+    }
+  }
   async function handleSubmit(event) {
     event.preventDefault();
     if (isSubmitting) return;
     if (!content.trim()) {
-      setContentError('댓글 내용을 입력해 주세요.');
+      setContentError(`${commentLabel} 내용을 입력해 주세요.`);
       return;
     }
     setContentError('');
@@ -90,10 +131,10 @@ export default function BoardPostDetail({ slug, postId }) {
     try {
       await createComment(BOARD_TYPES[slug], postId, content);
       setContent('');
-      setSubmitMessage('댓글이 등록되었습니다.');
-      setComments(await listComments(BOARD_TYPES[slug], postId));
+      setSubmitMessage(`${commentLabel}이 등록되었습니다.`);
+      await refreshComments();
     } catch {
-      setSubmitMessage('댓글 등록 또는 목록 갱신에 실패했습니다. 목록을 확인해 주세요.');
+      setSubmitMessage(`${commentLabel} 등록 또는 목록 갱신에 실패했습니다. 목록을 확인해 주세요.`);
     } finally {
       setIsSubmitting(false);
     }
@@ -112,7 +153,7 @@ export default function BoardPostDetail({ slug, postId }) {
   async function handleQuestionStatus(status, commentId) {
     try {
       setPost(await updateQuestionStatus(postId, status, commentId));
-      setComments(await listComments(BOARD_TYPES[slug], postId));
+      await refreshComments();
       setSubmitMessage('질문 상태를 변경했습니다.');
     } catch {
       setSubmitMessage('질문 상태를 변경하지 못했습니다. 작성 권한을 확인해 주세요.');
@@ -121,26 +162,26 @@ export default function BoardPostDetail({ slug, postId }) {
 
   async function handleSaveComment(commentId) {
     if (!editedContent.trim()) {
-      setEditedContentError('댓글 내용을 입력해 주세요.');
+      setEditedContentError(`${commentLabel} 내용을 입력해 주세요.`);
       return;
     }
     setEditedContentError('');
     try {
       await updateComment(commentId, editedContent);
       setEditingCommentId(null);
-      setComments(await listComments(BOARD_TYPES[slug], postId));
+      await refreshComments();
     } catch {
-      setSubmitMessage('댓글을 수정하지 못했습니다.');
+      setSubmitMessage(`${commentLabel}을 수정하지 못했습니다.`);
     }
   }
 
   async function handleDeleteComment(commentId) {
-    if (!window.confirm('댓글을 삭제할까요?')) return;
+    if (!window.confirm(`${commentLabel}을 삭제할까요?`)) return;
     try {
       await deleteComment(commentId);
-      setComments(await listComments(BOARD_TYPES[slug], postId));
+      await refreshComments();
     } catch {
-      setSubmitMessage('댓글을 삭제하지 못했습니다.');
+      setSubmitMessage(`${commentLabel}을 삭제하지 못했습니다.`);
     }
   }
 
@@ -199,11 +240,13 @@ export default function BoardPostDetail({ slug, postId }) {
           <p className="mt-4 min-h-32 whitespace-pre-wrap text-sm leading-7">{post.content}</p>
         </ConceptCard>
       ) : <p role="status">{message}</p>}
-      <ConceptCard className="mt-6" title="댓글">
+      <ConceptCard className="mt-6" title={commentPager ? `${commentLabel} ${commentPager.totalRows}개` : commentLabel}>
+
         <form onSubmit={handleSubmit} noValidate className="mb-5">
           <label className="gre-label">
-            댓글 내용
-            <textarea className="gre-field min-h-24" value={content}
+            {commentLabel} 작성
+            <textarea className="gre-field min-h-20" value={content}
+              placeholder={`${commentLabel} 내용을 입력해 주세요.`}
               aria-invalid={Boolean(contentError)}
               aria-describedby={contentError ? 'comment-content-error' : undefined}
               onChange={(event) => {
@@ -213,21 +256,39 @@ export default function BoardPostDetail({ slug, postId }) {
           </label>
           {contentError && <p id="comment-content-error" role="alert"
             className="mt-1 text-sm text-red-600">{contentError}</p>}
-          <button type="submit" className="gre-button gre-button-primary mt-3"
+          <div className="mt-3 flex justify-end">
+          <button type="submit" className="gre-button gre-button-primary"
             disabled={isSubmitting}>
-            {isSubmitting ? '등록 중' : '댓글 등록'}
+            {isSubmitting ? '등록 중' : `${commentLabel} 등록`}
           </button>
+          </div>
           {submitMessage && <p role="status" className="mt-2 text-sm">{submitMessage}</p>}
         </form>
         {comments ? (
           comments.length > 0 ? (
-            <ul className="divide-y divide-gre-border">
+            <ul className="divide-y divide-gre-border border-y border-gre-border">
               {comments.map((comment) => (
                 <li key={comment.commentId} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-gre-muted">
                     작성자: {comment.authorId} ·{' '}
                     {new Date(comment.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
                   </p>
+                  {currentUserId !== null && currentUserId === comment.authorId
+                    && !(slug === 'question-posts' && post?.checkedCommentId === comment.commentId)
+                    && editingCommentId !== comment.commentId && (
+                      <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-gre-muted">
+                        <button className="py-1 hover:underline" onClick={() => {
+                          setEditingCommentId(comment.commentId);
+                          setEditedContent(comment.content);
+                          setEditedContentError('');
+                        }}>수정</button>
+                        <span aria-hidden="true">·</span>
+                        <button className="py-1 hover:underline"
+                          onClick={() => handleDeleteComment(comment.commentId)}>삭제</button>
+                      </div>
+                    )}
+                  </div>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-7">{comment.content}</p>
                   {slug === 'question-posts' && (
                     post?.checkedCommentId === comment.commentId
@@ -237,15 +298,19 @@ export default function BoardPostDetail({ slug, postId }) {
                             채택된 답변은 수정·삭제할 수 없습니다.
                           </p>
                         </div>
-                      : isPostAuthor && <button className="gre-button mt-2"
-                        onClick={() => handleQuestionStatus('RESOLVED', comment.commentId)}>답변 채택</button>
+                      : isPostAuthor && (
+                        <div className="mt-2 flex justify-end">
+                          <button className="gre-button"
+                            onClick={() => handleQuestionStatus('RESOLVED', comment.commentId)}>답변 채택</button>
+                        </div>
+                      )
                   )}
                   {currentUserId !== null && currentUserId === comment.authorId
                     && !(slug === 'question-posts' && post?.checkedCommentId === comment.commentId)
-                    && (editingCommentId === comment.commentId ? (
+                    && editingCommentId === comment.commentId && (
                     <div>
                       <textarea className="gre-field" value={editedContent}
-                        aria-label="댓글 수정 내용"
+                        aria-label={`${commentLabel} 수정 내용`}
                         aria-invalid={Boolean(editedContentError)}
                         aria-describedby={editedContentError ? `comment-${comment.commentId}-error` : undefined}
                         onChange={(event) => {
@@ -258,22 +323,22 @@ export default function BoardPostDetail({ slug, postId }) {
                         onClick={() => handleSaveComment(comment.commentId)}>저장</button>
                       <button className="gre-button" onClick={() => setEditingCommentId(null)}>취소</button>
                     </div>
-                  ) : (
-                    <div className="mt-2 flex gap-2">
-                      <button className="gre-button" onClick={() => {
-                        setEditingCommentId(comment.commentId);
-                        setEditedContent(comment.content);
-                        setEditedContentError('');
-                      }}>수정</button>
-                      <button className="gre-button"
-                        onClick={() => handleDeleteComment(comment.commentId)}>삭제</button>
-                    </div>
-                  ))}
+                  )}
                 </li>
               ))}
             </ul>
-          ) : <p>등록된 댓글이 없습니다.</p>
-        ) : <p role="status">{commentMessage}</p>}
+          ) : <p>등록된 {commentLabel}이 없습니다.</p>
+        ) : <p role="status">{commentMessage || `${commentLabel}을 불러오는 중입니다.`}</p>}
+        {comments && commentPager?.pageNo < commentPager?.totalPageNo && (
+          <div className="mt-4 flex justify-center">
+            <button type="button" className="gre-button" disabled={isLoadingMore || isSubmitting}
+              onClick={handleLoadMore}>
+              {isLoadingMore ? '불러오는 중…' : `${commentLabel} 더보기`}
+            </button>
+          </div>
+        )}
+        {comments && commentMessage && <p role="status" className="mt-2 text-sm">{commentMessage}</p>}
+
       </ConceptCard>
     </ConceptPage>
   );
