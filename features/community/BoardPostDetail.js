@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser } from './api/posts';
+import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser, getAcceptedAnswer } from './api/posts';
 import { BOARDS } from './boards';
 
 const BOARD_TYPES = {
@@ -34,6 +34,7 @@ export default function BoardPostDetail({ slug, postId }) {
   const [currentUserId, setCurrentUserId] = useState(null);
   const isPostAuthor = currentUserId !== null && currentUserId === post?.authorId;
   const [comments, setComments] = useState(null);
+  const [acceptedAnswer, setAcceptedAnswer] = useState(null);
   const [commentPager, setCommentPager] = useState(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const commentRequest = useRef(false);
@@ -82,6 +83,13 @@ export default function BoardPostDetail({ slug, postId }) {
       }
     }
     loadComments();
+    if (slug === 'question-posts') {
+      getAcceptedAnswer(postId).then((answer) => {
+        if (isActive) setAcceptedAnswer(answer);
+      }).catch(() => {
+        if (isActive) setSubmitMessage('채택된 답변을 불러오지 못했습니다.');
+      });
+    }
     return () => { isActive = false; };
   }, [slug, postId, commentLabel]);
   async function refreshComments() {
@@ -153,7 +161,7 @@ export default function BoardPostDetail({ slug, postId }) {
   async function handleQuestionStatus(status, commentId) {
     try {
       setPost(await updateQuestionStatus(postId, status, commentId));
-      await refreshComments();
+      setAcceptedAnswer(await getAcceptedAnswer(postId));
       setSubmitMessage('질문 상태를 변경했습니다.');
     } catch {
       setSubmitMessage('질문 상태를 변경하지 못했습니다. 작성 권한을 확인해 주세요.');
@@ -240,6 +248,20 @@ export default function BoardPostDetail({ slug, postId }) {
           <p className="mt-4 min-h-32 whitespace-pre-wrap text-sm leading-7">{post.content}</p>
         </ConceptCard>
       ) : <p role="status">{message}</p>}
+      {acceptedAnswer && (
+        <ConceptCard className="mt-6 border-green-200 bg-green-50" title="채택된 답변">
+          <p className="text-xs text-gre-muted">
+            작성자: {acceptedAnswer.authorId} ·{' '}
+            {new Date(acceptedAnswer.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
+          </p>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-7">{acceptedAnswer.content}</p>
+          <p className="mt-3 text-xs text-gre-muted">채택된 답변은 수정·삭제할 수 없습니다.</p>
+          {isPostAuthor && (
+            <button className="gre-button mt-3"
+              onClick={() => handleQuestionStatus('OPEN', null)}>채택 취소</button>
+          )}
+        </ConceptCard>
+      )}
       <ConceptCard className="mt-6" title={commentPager ? `${commentLabel} ${commentPager.totalRows}개` : commentLabel}>
 
         <form onSubmit={handleSubmit} noValidate className="mb-5">
@@ -298,7 +320,7 @@ export default function BoardPostDetail({ slug, postId }) {
                             채택된 답변은 수정·삭제할 수 없습니다.
                           </p>
                         </div>
-                      : isPostAuthor && (
+                      : isPostAuthor && post?.checkedCommentId == null && (
                         <div className="mt-2 flex justify-end">
                           <button className="gre-button"
                             onClick={() => handleQuestionStatus('RESOLVED', comment.commentId)}>답변 채택</button>

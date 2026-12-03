@@ -52,6 +52,14 @@ export async function listComments(boardType, postId, pageNo = 1) {
   return response.data;
 }
 
+export async function getAcceptedAnswer(postId) {
+  const response = await httpClient(
+    `/api/community/questions/posts/${encodeURIComponent(postId)}/accepted-answer`,
+    { method: 'GET' },
+  );
+  return response.status === 204 ? null : response.data;
+}
+
 export async function getPost(boardType, postId) {
   const response = await httpClient(
     `/api/community/${encodeURIComponent(boardType)}/posts/${encodeURIComponent(postId)}`,
