@@ -39,8 +39,9 @@ export default function EmailDraftEditor({ draftId }) {
   const [notice, setNotice] = useState('');
   const [instructions, setInstructions] = useState('');
   const [assistantMessage, setAssistantMessage] = useState('');
+  const [previousAiContent, setPreviousAiContent] = useState(null);
   const [selectedEvidenceId, setSelectedEvidenceId] = useState('');
-  const [savedAttachmentIds, setSavedAttachmentIds] = useState([]);
+  const [savedDraft, setSavedDraft] = useState(null);
   const [isSendUnconfirmed, setIsSendUnconfirmed] = useState(false);
   const [selectedReplyThread, setSelectedReplyThread] = useState(null);
   const [replyPage, setReplyPage] = useState(0);
@@ -80,7 +81,7 @@ export default function EmailDraftEditor({ draftId }) {
     ]).then(([details, attempts]) => {
       if (controller.signal.aborted) return;
       setDraft(details);
-      setSavedAttachmentIds(details.attachmentEvidenceIds ?? []);
+      setSavedDraft(details);
       setAttempt(attempts[0] ?? null);
     }).catch((failure) => {
       if (!controller.signal.aborted) {
@@ -92,6 +93,7 @@ export default function EmailDraftEditor({ draftId }) {
 
   function handleChange(event) {
     const { name, value } = event.target;
+    if (name === 'subject' || name === 'body') setPreviousAiContent(null);
     setNotice('');
     setDraft((current) => ({ ...current, [name]: value }));
   }
@@ -153,6 +155,7 @@ export default function EmailDraftEditor({ draftId }) {
         setNotice('수정 지시 확인 필요');
         setAssistantMessage(result.summary || '어떤 부분을 수정할지 다시 알려 주세요.');
       } else if (result.subject !== draft.subject || result.body !== draft.body) {
+        setPreviousAiContent({ subject: draft.subject, body: draft.body });
         setDraft((current) => ({ ...current, subject: result.subject, body: result.body }));
         setNotice('AI 수정 완료');
         setAssistantMessage(result.summary || 'AI 수정안을 이메일 초안에 반영했어요.');
@@ -165,6 +168,15 @@ export default function EmailDraftEditor({ draftId }) {
     } finally {
       setAction('');
     }
+  }
+
+  function handleUndoAiRevision() {
+    if (!canEdit || action || !previousAiContent) return;
+    setDraft((current) => ({ ...current, ...previousAiContent }));
+    setPreviousAiContent(null);
+    setAssistantMessage('');
+    setError('');
+    setNotice('AI 수정 전 내용으로 되돌렸어요.');
   }
 
   async function handleDraftSubmit(event) {
@@ -189,14 +201,23 @@ export default function EmailDraftEditor({ draftId }) {
         setSelectedReplyThread(null);
         setReplyPage(0);
         setDraft((current) => ({ ...current, ...content, status: approved.status }));
-        setSavedAttachmentIds(content.attachmentEvidenceIds);
+        setSavedDraft(content);
         router.refresh();
       } else {
-        const saved = await updateEmailDraft(draftId, content);
+        await updateEmailDraft(draftId, content);
+        const saved = await getEmailDraft(draftId);
+        const savedAttachmentIds = saved.attachmentEvidenceIds ?? [];
+        const matchesContent = ['to', 'subject', 'body'].every(
+          (field) => saved[field] === content[field],
+        );
+        const matchesAttachments = savedAttachmentIds.length === content.attachmentEvidenceIds.length
+          && content.attachmentEvidenceIds.every((id) => savedAttachmentIds.includes(id));
+        if (!matchesContent || !matchesAttachments) {
+          throw new Error('저장한 내용이 서버에 반영되지 않았어요. 현재 내용을 유지했으니 다시 저장해 주세요.');
+        }
         setDraft(saved);
-        setSavedAttachmentIds(saved.attachmentEvidenceIds ?? []);
+        setSavedDraft(saved);
         setNotice('초안 저장 완료');
-        router.refresh();
       }
     } catch (failure) {
       const fallback = shouldApprove ? '이메일 초안을 승인하지 못했어요.' : '초안을 저장하지 못했어요.';
@@ -214,7 +235,7 @@ export default function EmailDraftEditor({ draftId }) {
     try {
       const reopened = await reopenEmailDraft(draftId);
       setDraft(reopened);
-      setSavedAttachmentIds(reopened.attachmentEvidenceIds ?? []);
+      setSavedDraft(reopened);
       setNotice('승인 취소 완료');
       router.refresh();
     } catch (failure) {
@@ -274,12 +295,37 @@ export default function EmailDraftEditor({ draftId }) {
     (id) => evidenceById.get(id) ?? { id, originalFilename: `증빙 #${id}` },
   );
   const addableEvidences = availableEvidences.filter((item) => !attachmentIds.includes(item.id));
+  const savedAttachmentIds = savedDraft?.attachmentEvidenceIds ?? [];
   const hasUnsavedAttachments = attachmentIds.length !== savedAttachmentIds.length
     || attachmentIds.some((id) => !savedAttachmentIds.includes(id));
+  const hasUnsavedChanges = canEdit && savedDraft !== null
+    && (hasUnsavedAttachments || ['to', 'subject', 'body'].some(
+      (field) => (draft[field] ?? '') !== (savedDraft[field] ?? ''),
+    ));
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    function handleBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  function handleCaseNavigation(event) {
+    if (hasUnsavedChanges
+        && !window.confirm('저장하지 않은 변경사항이 있어요. 이동할까요?')) {
+      event.preventDefault();
+    }
+  }
+
   const stageMessage = ACTION_STAGE[action]
     || SEND_STATUS[attempt?.status]
     || (isSendUnconfirmed ? '발송 상태 확인 필요' : '')
-    || notice
+    || (hasUnsavedChanges
+      ? notice ? `${notice} · 저장 안 됨` : '저장 안 됨'
+      : notice)
     || (canEdit ? '초안 준비 완료' : '')
     || (canSend ? '승인 완료' : '')
     || (draft?.status === 'SENT' ? SEND_STATUS.SENT : '')
@@ -291,7 +337,9 @@ export default function EmailDraftEditor({ draftId }) {
     ? `/cases/detail?id=${encodeURIComponent(draft.caseId)}`
     : null;
   const caseNavigation = caseDetailHref
-    ? <ConceptLink href={caseDetailHref}>← 사건 상세</ConceptLink>
+    ? <Link href={caseDetailHref} className="gre-button" onClick={handleCaseNavigation}>
+      ← 사건 상세
+    </Link>
     : error && <ConceptLink href="/cases">← 내 사건</ConceptLink>;
 
   return (
@@ -499,7 +547,14 @@ export default function EmailDraftEditor({ draftId }) {
                       onKeyDown={handleInstructionsKeyDown} maxLength={2000} required
                       disabled={Boolean(action) || !canRevise} />
                   </label>
-                  <div className="mt-2 flex justify-end">
+                  <div className="mt-2 flex items-center justify-end gap-2">
+                    {previousAiContent && (
+                      <button type="button" onClick={handleUndoAiRevision} disabled={Boolean(action)}
+                        className="rounded px-2 py-2 text-xs text-gre-muted hover:text-gre-accent
+                          focus-visible:outline-2 disabled:opacity-50">
+                        AI 수정 되돌리기
+                      </button>
+                    )}
                     <DraftActionIcon action="revise"
                       disabled={Boolean(action) || !canRevise || !instructions.trim()}
                       label={action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기'} />
