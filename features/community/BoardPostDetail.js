@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
+import { ConceptBadge, ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser } from './api/posts';
 import { BOARDS } from './boards';
 
@@ -168,7 +168,7 @@ export default function BoardPostDetail({ slug, postId }) {
   }
 
   return (
-    <ConceptPage title={post?.title ?? board.title}
+    <ConceptPage community title={post?.title ?? board.title}
       action={<ConceptLink href={`/community/${slug}`}>← 목록으로</ConceptLink>}>
       {post ? (
         <ConceptCard>
@@ -207,12 +207,9 @@ export default function BoardPostDetail({ slug, postId }) {
                     <dt className="shrink-0 font-medium">{label}:</dt>
                     <dd className="min-w-0 wrap-anywhere">
                       {label === '해결 상태' ? (
-                        <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
-                          post.resolutionStatus === 'RESOLVED'
-                            ? 'bg-green-50 text-green-700'
-                            : 'bg-orange-50 text-orange-700'}`}>
+                        <ConceptBadge tone={post.resolutionStatus === 'RESOLVED' ? 'success' : 'approval'}>
                           {value}
-                        </span>
+                        </ConceptBadge>
                       ) : value}
                     </dd>
                   </div>
@@ -223,7 +220,9 @@ export default function BoardPostDetail({ slug, postId }) {
         </ConceptCard>
       ) : <p role="status">{message}</p>}
       {acceptedAnswer && (
-        <ConceptCard className="mt-6 border-green-200 bg-green-50" title="채택된 답변">
+        <ConceptCard className="mt-6" title={<span className="flex items-center gap-2">
+          채택된 답변 <ConceptBadge tone="success">채택됨</ConceptBadge>
+        </span>}>
           <p className="text-xs text-gre-muted">
             작성자: {acceptedAnswer.authorId} ·{' '}
             {new Date(acceptedAnswer.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}

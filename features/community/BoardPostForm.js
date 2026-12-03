@@ -66,7 +66,7 @@ export default function BoardPostForm({ slug, postId }) {
       ['disputeType', '피해 유형'], ['resolutionStatus', '해결 상태']);
   }
   return (
-    <ConceptPage title={`${board.title} ${postId ? '수정' : '글쓰기'}`}>
+    <ConceptPage community title={`${board.title} ${postId ? '수정' : '글쓰기'}`}>
       {!postId && (
         <nav aria-label="게시판 분류" className="mb-6 flex flex-wrap gap-2">
           {BOARDS.map((item) => (

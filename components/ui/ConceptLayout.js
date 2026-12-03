@@ -1,9 +1,10 @@
 import Link from 'next/link';
 
-export function ConceptPage({ title, description, action, children }) {
+export function ConceptPage({ title, description, action, navigation, community = false, children }) {
   return (
-    <main className="flex-1 bg-gre-canvas px-4 py-8 text-gre-text @sm:px-6 @4xl:px-12 @4xl:py-10">
-      <div className="mx-auto max-w-[1112px]">
+    <main className={`${community ? 'gre-community' : ''} flex-1 bg-gre-canvas px-4 py-8 text-gre-text @sm:px-6 @4xl:px-12 @4xl:py-10`}>
+      <div className={`mx-auto ${community ? 'max-w-[1200px]' : 'max-w-[1112px]'}`}>
+        {navigation && <div className="mb-4">{navigation}</div>}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
@@ -19,7 +20,7 @@ export function ConceptPage({ title, description, action, children }) {
 
 export function ConceptCard({ title, children, className = '' }) {
   return (
-    <section className={`min-w-0 rounded-[15px] border border-gre-border bg-white p-6 ${className}`}>
+    <section className={`gre-card min-w-0 rounded-[15px] border border-gre-border bg-white p-6 ${className}`}>
       {title && <h2 className="mb-3 text-lg font-bold">{title}</h2>}
       {children}
     </section>

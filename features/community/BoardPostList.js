@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
+import { ConceptBadge, ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { listPosts } from './api/posts';
 import { BOARDS } from './boards';
 
@@ -47,10 +47,11 @@ export default function BoardPostList({ slug, pageNo }) {
   }, [slug, pageNo]);
 
   return (
-    <ConceptPage title={board.title} description={board.description}
+    <ConceptPage community title={board.title} description={board.description}
+      navigation={<Link href="/community"
+        className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 커뮤니티 홈</Link>}
       action={<ConceptLink href={`/community/create-post?board=${slug}`} primary>＋ 글쓰기</ConceptLink>}>
       <nav aria-label="게시판 분류" className="mb-6 flex flex-wrap gap-2">
-        <Link href="/community" className="gre-button">커뮤니티 홈</Link>
         {BOARDS.map((item) => (
           <Link key={item.slug} href={`/community/${item.slug}`}
             aria-current={item.slug === slug ? 'page' : undefined}
@@ -73,10 +74,9 @@ export default function BoardPostList({ slug, pageNo }) {
                       <Link href={`/community/${slug}/detail?postId=${post.postId}`}>{post.title}</Link>
                     </h3>
                     {slug === 'question-posts' && (
-                      <span className={`shrink-0 text-sm font-semibold ${post.questionStatus === 'RESOLVED'
-                        ? 'text-green-600' : 'text-red-600'}`}>
+                      <ConceptBadge tone={post.questionStatus === 'RESOLVED' ? 'success' : 'approval'}>
                         {post.questionStatus === 'RESOLVED' ? '답변완료' : '질문중'}
-                      </span>
+                      </ConceptBadge>
                     )}
                   </div>
                   <p className="mt-2 text-xs text-gre-muted">
