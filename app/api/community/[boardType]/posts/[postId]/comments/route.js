@@ -31,7 +31,6 @@ export async function GET(request, { params }) {
     process.env.API_BASE_URL,
   );
   try {
-    url.searchParams.set('pageNo', request.nextUrl.searchParams.get('pageNo') ?? '1');
     const response = await axios.get(url.href, {
       headers: session ? { Cookie: `JSESSIONID=${encodeURIComponent(session.value)}` } : {},
       maxRedirects: 0,

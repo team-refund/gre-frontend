@@ -44,20 +44,12 @@ export async function createComment(boardType, postId, content) {
   return response.data;
 }
 
-export async function listComments(boardType, postId, pageNo = 1) {
+export async function listComments(boardType, postId) {
   const response = await httpClient(
     `/api/community/${encodeURIComponent(boardType)}/posts/${encodeURIComponent(postId)}/comments`,
-    { method: 'GET', params: { pageNo } },
-  );
-  return response.data;
-}
-
-export async function getAcceptedAnswer(postId) {
-  const response = await httpClient(
-    `/api/community/questions/posts/${encodeURIComponent(postId)}/accepted-answer`,
     { method: 'GET' },
   );
-  return response.status === 204 ? null : response.data;
+  return response.data;
 }
 
 export async function getPost(boardType, postId) {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser, getAcceptedAnswer } from './api/posts';
+import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser } from './api/posts';
 import { BOARDS } from './boards';
 
 const BOARD_TYPES = {
@@ -34,10 +34,10 @@ export default function BoardPostDetail({ slug, postId }) {
   const [currentUserId, setCurrentUserId] = useState(null);
   const isPostAuthor = currentUserId !== null && currentUserId === post?.authorId;
   const [comments, setComments] = useState(null);
-  const [acceptedAnswer, setAcceptedAnswer] = useState(null);
-  const [commentPager, setCommentPager] = useState(null);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const commentRequest = useRef(false);
+  const acceptedAnswer = slug === 'question-posts'
+    ? comments?.find((comment) => comment.commentId === post?.checkedCommentId)
+    : null;
+  const [visibleCount, setVisibleCount] = useState(10);
   const [content, setContent] = useState('');
   const [contentError, setContentError] = useState('');
   const [editedContentError, setEditedContentError] = useState('');
@@ -75,57 +75,32 @@ export default function BoardPostDetail({ slug, postId }) {
       try {
         const data = await listComments(BOARD_TYPES[slug], postId);
         if (isActive) {
-          setComments(data.data);
-          setCommentPager(data.pager);
+          setComments(data);
+          setVisibleCount(10);
         }
       } catch {
         if (isActive) setCommentMessage(`${commentLabel}을 불러오지 못했습니다.`);
       }
     }
     loadComments();
-    if (slug === 'question-posts') {
-      getAcceptedAnswer(postId).then((answer) => {
-        if (isActive) setAcceptedAnswer(answer);
-      }).catch(() => {
-        if (isActive) setSubmitMessage('채택된 답변을 불러오지 못했습니다.');
-      });
-    }
     return () => { isActive = false; };
   }, [slug, postId, commentLabel]);
   async function refreshComments() {
-    const first = await listComments(BOARD_TYPES[slug], postId, 1);
-    const lastPage = Math.max(1, Math.min(commentPager?.pageNo ?? 1, first.pager.totalPageNo));
-    const refreshed = [...first.data];
-    let pager = first.pager;
-    for (let pageNo = 2; pageNo <= lastPage; pageNo++) {
-      const next = await listComments(BOARD_TYPES[slug], postId, pageNo);
-      refreshed.push(...next.data);
-      pager = next.pager;
-    }
-    setComments(refreshed);
-    setCommentPager(pager);
+    const data = await listComments(BOARD_TYPES[slug], postId);
+    setComments(data);
+    setVisibleCount((previous) => Math.max(10, Math.min(previous, data.length)));
   }
 
-  async function handleLoadMore() {
-    if (commentRequest.current || !commentPager || commentPager.pageNo >= commentPager.totalPageNo) return;
-    commentRequest.current = true;
-    setIsLoadingMore(true);
-    setCommentMessage('');
-    try {
-      const next = await listComments(BOARD_TYPES[slug], postId, commentPager.pageNo + 1);
-      setComments((previous) => {
-        const combined = new Map(previous.map((comment) => [comment.commentId, comment]));
-        next.data.forEach((comment) => combined.set(comment.commentId, comment));
-        return [...combined.values()];
-      });
-      setCommentPager(next.pager);
-    } catch {
-      setCommentMessage(`${commentLabel}을 더 불러오지 못했습니다. 다시 시도해 주세요.`);
-    } finally {
-      commentRequest.current = false;
-      setIsLoadingMore(false);
-    }
+  function handleLoadMore() {
+    setVisibleCount((previous) => Math.min(previous + 10, comments.length));
   }
+  function handleCollapseComments() {
+    setVisibleCount(10);
+    setEditingCommentId(null);
+    setEditedContentError('');
+    setCommentMessage('');
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (isSubmitting) return;
@@ -161,7 +136,6 @@ export default function BoardPostDetail({ slug, postId }) {
   async function handleQuestionStatus(status, commentId) {
     try {
       setPost(await updateQuestionStatus(postId, status, commentId));
-      setAcceptedAnswer(await getAcceptedAnswer(postId));
       setSubmitMessage('질문 상태를 변경했습니다.');
     } catch {
       setSubmitMessage('질문 상태를 변경하지 못했습니다. 작성 권한을 확인해 주세요.');
@@ -262,7 +236,7 @@ export default function BoardPostDetail({ slug, postId }) {
           )}
         </ConceptCard>
       )}
-      <ConceptCard className="mt-6" title={commentPager ? `${commentLabel} ${commentPager.totalRows}개` : commentLabel}>
+      <ConceptCard className="mt-6" title={comments ? `${commentLabel} ${comments.length}개` : commentLabel}>
 
         <form onSubmit={handleSubmit} noValidate className="mb-5">
           <label className="gre-label">
@@ -289,7 +263,7 @@ export default function BoardPostDetail({ slug, postId }) {
         {comments ? (
           comments.length > 0 ? (
             <ul className="divide-y divide-gre-border border-y border-gre-border">
-              {comments.map((comment) => (
+              {comments.slice(0, visibleCount).map((comment) => (
                 <li key={comment.commentId} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-gre-muted">
@@ -351,12 +325,18 @@ export default function BoardPostDetail({ slug, postId }) {
             </ul>
           ) : <p>등록된 {commentLabel}이 없습니다.</p>
         ) : <p role="status">{commentMessage || `${commentLabel}을 불러오는 중입니다.`}</p>}
-        {comments && commentPager?.pageNo < commentPager?.totalPageNo && (
-          <div className="mt-4 flex justify-center">
-            <button type="button" className="gre-button" disabled={isLoadingMore || isSubmitting}
+        {comments && comments.length > 10 && (
+          <div className="mt-4 flex justify-center gap-2">
+            {visibleCount < comments.length && (
+            <button type="button" className="gre-button" disabled={isSubmitting}
               onClick={handleLoadMore}>
-              {isLoadingMore ? '불러오는 중…' : `${commentLabel} 더보기`}
+              {commentLabel} 더보기
             </button>
+            )}
+            {visibleCount > 10 && (
+              <button type="button" className="gre-button" disabled={isSubmitting}
+                onClick={handleCollapseComments}>{commentLabel} 목록 접기</button>
+            )}
           </div>
         )}
         {comments && commentMessage && <p role="status" className="mt-2 text-sm">{commentMessage}</p>}
