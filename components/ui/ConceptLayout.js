@@ -1,9 +1,11 @@
 import Link from 'next/link';
 
-export function ConceptPage({ title, description, action, navigation, community = false, children }) {
+export function ConceptPage({
+  title, description, action, navigation, community = false, contentWidth, children,
+}) {
   return (
     <main className={`${community ? 'gre-community' : ''} flex-1 bg-gre-canvas px-4 py-8 text-gre-text @sm:px-6 @4xl:px-12 @4xl:py-10`}>
-      <div className={`mx-auto ${community ? 'max-w-[1200px]' : 'max-w-[1112px]'}`}>
+      <div className={`mx-auto ${contentWidth ?? (community ? 'max-w-[1200px]' : 'max-w-[1112px]')}`}>
         {navigation && <div className="mb-4">{navigation}</div>}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>

@@ -168,7 +168,7 @@ export default function BoardPostDetail({ slug, postId }) {
   }
 
   return (
-    <ConceptPage community title={post?.title ?? board.title}
+    <ConceptPage community contentWidth="max-w-[960px]" title={post?.title ?? board.title}
       action={<ConceptLink href={`/community/${slug}`}>← 목록으로</ConceptLink>}>
       {post ? (
         <ConceptCard>

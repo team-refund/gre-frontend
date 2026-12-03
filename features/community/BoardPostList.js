@@ -47,7 +47,7 @@ export default function BoardPostList({ slug, pageNo }) {
   }, [slug, pageNo]);
 
   return (
-    <ConceptPage community title={board.title} description={board.description}
+    <ConceptPage community contentWidth="max-w-[1080px]" title={board.title} description={board.description}
       navigation={<Link href="/community"
         className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 커뮤니티 홈</Link>}
       action={<ConceptLink href={`/community/create-post?board=${slug}`} primary>＋ 글쓰기</ConceptLink>}>
@@ -68,10 +68,13 @@ export default function BoardPostList({ slug, pageNo }) {
             <p className="mb-2 text-sm text-gre-muted">전체 게시글 {result?.pager.totalRows ?? 0}개</p>
             <ul className="divide-y divide-gre-border">
               {result?.data.map((post) => (
-                <li key={post.postId} className="py-4">
+                <li key={post.postId}>
+                  <Link href={`/community/${slug}/detail?postId=${post.postId}`}
+                    aria-label={post.title}
+                    className="block rounded-lg px-3 py-4 transition-colors hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent">
                   <div className="flex items-center justify-between gap-4">
                     <h3 className="min-w-0 font-semibold">
-                      <Link href={`/community/${slug}/detail?postId=${post.postId}`}>{post.title}</Link>
+                      {post.title}
                     </h3>
                     {slug === 'question-posts' && (
                       <ConceptBadge tone={post.questionStatus === 'RESOLVED' ? 'success' : 'approval'}>
@@ -85,10 +88,17 @@ export default function BoardPostList({ slug, pageNo }) {
                       {Array.from(post.contentPreview).length > 30 ? '…' : ''}
                     </p>
                   )}
-                  <p className="mt-2 text-xs text-gre-muted">
-                    작성자: {post.authorId} · 조회: {post.viewCount} · 작성일: {' '}
-                    {new Date(post.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
-                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-4 text-xs text-gre-muted">
+                    <span>작성자: {post.authorId}</span>
+                    <span className="shrink-0">조회: {post.viewCount} ·{' '}
+                      <time dateTime={post.createdAt}>
+                        {new Date(post.createdAt).toLocaleDateString('ko-KR', {
+                          timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+                        })}
+                      </time>
+                    </span>
+                  </div>
+                  </Link>
                 </li>
               ))}
             </ul>
