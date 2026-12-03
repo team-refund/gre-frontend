@@ -42,9 +42,13 @@ export default function CaseRunRetry({ runId }) {
           )}
         </>
       ) : (
-        <button type="button" className="gre-button gre-button-primary"
-          disabled={isSubmitting} onClick={handleRetry}>
-          {isSubmitting ? '재시작 요청 중…' : 'AI Run 재시작'}
+        <button type="button" className="gre-button size-10 px-0"
+          aria-label={isSubmitting ? 'AI 재시작 요청 중' : 'AI 재시작'}
+          title="AI 재시작" disabled={isSubmitting} onClick={handleRetry}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5">
+            <path d="M3 4v6h6M3.7 10a8 8 0 1 1 1.8 7.5" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
       )}
       {errorMessage && <p role="alert" className="text-red-700">{errorMessage}</p>}

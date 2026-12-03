@@ -57,11 +57,9 @@ export default function CasePolicyReview({ result }) {
           overflow-y-auto rounded-[15px] border border-gre-border bg-white p-6
           text-gre-text backdrop:bg-black/40">
         <header className="mb-4 flex items-start justify-between gap-4">
-          <h2 id="policy-detail-title" className="text-lg font-bold">
+          <h2 id="policy-detail-title" className="gre-section-title">
             {selectedPolicy?.policyName || '정책 근거'}
           </h2>
-          <button type="button" onClick={handleClose} aria-label="정책 근거 상세 닫기"
-            className="gre-button shrink-0">×</button>
         </header>
         <p className="mb-3 text-sm font-semibold">
           {selectedPolicy?.applicability === 'UNCERTAIN' ? '추가 확인 필요' : '적용 가능'}

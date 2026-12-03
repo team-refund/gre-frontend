@@ -29,7 +29,7 @@ export default async function RefundCaseSummary() {
         {counts.map(({ label, count, description }) => (
           <div
             key={label}
-            className="rounded-[10px] border border-gre-border bg-white p-4 @3xl:p-6"
+            className="gre-status-card"
           >
             <dt className="text-xs text-gre-muted">{label}</dt>
             <dd className="mt-3 text-[32px] leading-9 font-bold">{count.toLocaleString('ko-KR')}</dd>

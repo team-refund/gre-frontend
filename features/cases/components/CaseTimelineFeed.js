@@ -39,19 +39,22 @@ export default function CaseTimelineFeed({
         {entries.length === 0 ? (
           <p className="text-sm text-gre-muted">이 페이지에 표시할 기록이 없어요.</p>
         ) : (
-          <ol className="divide-y divide-gre-border text-sm">
-            {entries.map(({ label, date, message, historyId }) => (
+          <ol className="space-y-3 text-sm">
+            {entries.map(({ label, date, message, historyId, description }) => (
               <li
                 key={message ? `email-${message.messageId}` : historyId ?? label}
-                className="flex flex-wrap items-center justify-between gap-3 py-3"
+                className="gre-status-card flex flex-wrap items-center justify-between gap-3"
               >
                 <div className="min-w-0">
-                  <p className="wrap-anywhere font-medium">
+                  <p className="wrap-anywhere text-base font-bold">
                     {message ? getEmailDirectionLabel(message.direction) : label}
                   </p>
-                  <p className="mt-1 text-gre-muted">
+                  <p className="mt-2 text-xs text-gre-muted">
                     <time dateTime={date ?? undefined}>{formatTimelineDate(date)}</time>
                   </p>
+                  {description && (
+                    <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{description}</p>
+                  )}
                 </div>
                 {message && (
                   <ConceptLink href={getTimelineHref({ messageId: message.messageId })}>

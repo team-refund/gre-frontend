@@ -2,6 +2,7 @@ import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLa
 import { getCaseRun, getCaseRuns } from '@/features/cases/api/caseApi';
 import CaseRunSteps from '@/features/cases/components/CaseRunSteps';
 import CaseRunEvents from '@/features/cases/components/CaseRunEvents';
+import CaseSummaryText from '@/features/cases/components/CaseSummaryText';
 
 const ID = /^[1-9]\d{0,18}$/;
 const LABELS = {
@@ -50,14 +51,26 @@ export default async function CaseRunsPage({ searchParams }) {
       {selected && (
         <ConceptCard title={`Run #${runId}`} className="mt-6">
           {selected.errorMessage && <p role="alert">{selected.errorMessage}</p>}
-          {selected.data && (
+          {selected.data?.status === 'COMPLETED' ? (
+            <>
+              <CaseSummaryText
+                caseId={id}
+                summary={selected.data.caseSummary || '저장된 사건 요약이 없어요.'}
+                sources={selected.data.caseSummarySources}
+              />
+              {selected.data.steps?.length > 0 && (
+                <div className="mt-4 border-t border-gre-border pt-4">
+                  <h3 className="gre-subsection-title mb-3">지휘자 판단 근거 및 검토 기록</h3>
+                  <CaseRunSteps steps={selected.data.steps} />
+                </div>
+              )}
+            </>
+          ) : selected.data && (
             <>
               <p>{LABELS[selected.data.status] ?? selected.data.status}</p>
-              {selected.data.caseSummary && (
-                <p className="mt-2 whitespace-pre-wrap">{selected.data.caseSummary}</p>
-              )}
               {['PENDING', 'PROCESSING'].includes(selected.data.status)
-                ? <CaseRunEvents runId={selected.data.id} />
+                ? <CaseRunEvents key={selected.data.id} runId={selected.data.id}
+                    initialStatus={selected.data.status} initialSteps={selected.data.steps} />
                 : <CaseRunSteps steps={selected.data.steps ?? []} />}
             </>
           )}
