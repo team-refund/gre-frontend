@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import MainMenu from './MainMenu';
 import TopBar from './TopBar';
@@ -12,7 +12,6 @@ export default function AppLayout({ children }) {
   const pathname = usePathname();
   const isHome = pathname === '/';
   const [isMenuOpen, setIsMenuOpen] = useState(true);
-  const toggleButtonRef = useRef(null);
   const gridColumns = isMenuOpen
     ? 'grid-cols-[min(232px,65vw)_minmax(0,1fr)]'
     : 'grid-cols-[0px_minmax(0,1fr)]';
@@ -23,9 +22,27 @@ export default function AppLayout({ children }) {
 
   return (
     <div
-      className={`grid min-h-dvh motion-safe:transition-[grid-template-columns]
+      className={`relative grid min-h-dvh motion-safe:transition-[grid-template-columns]
         motion-safe:duration-220 motion-safe:ease-out ${gridColumns}`}
     >
+      <button
+        type="button"
+        onClick={handleToggleMenu}
+        aria-controls={MENU_ID}
+        aria-expanded={isMenuOpen}
+        aria-label={isMenuOpen ? '메인 메뉴 닫기' : '메인 메뉴 열기'}
+        className={`absolute top-[7px] z-10 grid size-10 cursor-pointer place-items-center
+          rounded-lg text-gre-text hover:bg-gre-selection focus-visible:outline-2
+          focus-visible:outline-gre-accent motion-safe:transition-[left]
+          motion-safe:duration-220 motion-safe:ease-out ${
+            isMenuOpen ? 'left-[calc(min(232px,65vw)-48px)]' : 'left-2'
+          }`}
+      >
+        <svg aria-hidden="true" className="size-5" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
       <div className="min-w-0 overflow-hidden" inert={!isMenuOpen}>
         <MainMenu
           id={MENU_ID}
@@ -36,10 +53,7 @@ export default function AppLayout({ children }) {
         <TopBar
           pathname={pathname}
           isHome={isHome}
-          menuId={MENU_ID}
           isMenuOpen={isMenuOpen}
-          toggleButtonRef={toggleButtonRef}
-          onToggleMenu={handleToggleMenu}
         />
         {children}
       </div>
