@@ -72,7 +72,7 @@ export default async function CaseDetailPage({ searchParams }) {
             evidences={evidences}
           />
           <div className="grid items-stretch gap-6 @3xl:grid-cols-2">
-            <section className="gre-card" aria-label="사건 타임라인">
+            <section className="gre-card flex flex-col" aria-label="사건 타임라인">
               {recentChanges.length > 0 ? (
                 <ol className="space-y-3 text-sm">
                   {recentChanges.map(({ label, date, historyId }) => (
@@ -88,7 +88,7 @@ export default async function CaseDetailPage({ searchParams }) {
                   ))}
                 </ol>
               ) : <p className="text-sm text-gre-muted">표시할 사건 기록이 없어요.</p>}
-              <div className="mt-3 text-center">
+              <div className="mt-auto pt-3 text-center">
                 <Link href={{ pathname: '/cases/detail/timeline', query: { id } }}
                   aria-label="사건 타임라인 더보기"
                   className="inline-block rounded-sm px-2 py-1 text-sm font-semibold text-gre-accent hover:underline focus-visible:outline-2 focus-visible:outline-gre-accent">
@@ -96,7 +96,7 @@ export default async function CaseDetailPage({ searchParams }) {
                 </Link>
               </div>
             </section>
-            <ConceptCard title="증빙 자료">
+            <ConceptCard title="증빙 자료" className="flex flex-col">
               {evidences.length ? (
                 <ul className="divide-y divide-gre-border text-sm">
                   {evidences.slice(0, 4).map((evidence) => (
@@ -114,7 +114,7 @@ export default async function CaseDetailPage({ searchParams }) {
                   ))}
                 </ul>
               ) : <p className="text-sm text-gre-muted">등록된 증빙 자료가 없어요.</p>}
-              <div className="mt-3 text-center">
+              <div className="mt-auto pt-3 text-center">
                 <Link href={{ pathname: '/cases/detail/evidence', query: { id } }}
                   aria-label="증빙 자료 더보기"
                   className="inline-block rounded-sm px-2 py-1 text-sm font-semibold text-gre-accent hover:underline focus-visible:outline-2 focus-visible:outline-gre-accent">
