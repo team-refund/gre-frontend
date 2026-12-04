@@ -1,6 +1,5 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { getCase, getCaseEvidence, getCaseEvidences, getCasePolicyReview } from '@/features/cases/api/caseApi';
-import CasePolicyReview from '@/features/cases/components/CasePolicyReview';
+import { getCaseEvidence, getCaseEvidences } from '@/features/cases/api/caseApi';
 import CaseEvidenceList from '@/features/cases/components/CaseEvidenceList';
 import CaseEvidenceDialog from '@/features/cases/components/CaseEvidenceDialog';
 
@@ -13,29 +12,20 @@ export default async function CaseEvidencePage({ searchParams }) {
 
   if (isActualCase) {
     const { data, errorMessage } = await getCaseEvidences(id);
-    const caseResult = await getCase(id);
-    const policyReview = caseResult.errorMessage
-      ? { errorMessage: caseResult.errorMessage }
-      : await getCasePolicyReview(id, caseResult.data.latestRun?.id);
     const selected = typeof evidenceId === 'string' && /^[1-9]\d{0,18}$/.test(evidenceId)
       ? await getCaseEvidence(id, evidenceId)
       : null;
     return (
       <ConceptPage
-        title="증빙 및 정책 근거"
+        title="증빙 자료"
         description="거래 증빙과 분석 상태를 확인하세요."
         action={<ConceptLink href={detailHref}>← 사건 상세</ConceptLink>}
       >
-        <div className="grid gap-6 @3xl:grid-cols-2">
           <ConceptCard title="증빙 자료">
             {errorMessage ? <p role="alert">{errorMessage}</p> : (
               <CaseEvidenceList evidences={data} caseId={id} />
             )}
           </ConceptCard>
-          <ConceptCard title="정책 근거">
-            <CasePolicyReview result={policyReview} />
-          </ConceptCard>
-        </div>
         {selected && (
           <CaseEvidenceDialog key={evidenceId} caseId={id}>
             {selected.errorMessage ? <p role="alert">{selected.errorMessage}</p> : (

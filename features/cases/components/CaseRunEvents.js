@@ -3,11 +3,21 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-export default function CaseRunEvents({ runId }) {
+const AGENT_CARDS = [
+  { id: 'orchestrator', label: '지휘자' },
+  { id: 'image-analysis', label: '증빙 사진 분석' },
+  { id: 'case-review', label: '사건 검토' },
+  { id: 'policy-review', label: '정책 검토' },
+  { id: 'email-draft', label: '이메일 초안 작성' },
+];
+
+export default function CaseRunEvents({ runId, initialStatus = 'PENDING', initialSteps = [] }) {
   const router = useRouter();
   const [isDisconnected, setIsDisconnected] = useState(false);
+  const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
+    if (!['PENDING', 'PROCESSING'].includes(initialStatus)) return;
     const source = new EventSource(`/api/orchestrator-runs/${encodeURIComponent(runId)}/events`);
     source.onopen = () => setIsDisconnected(false);
     source.onerror = () => setIsDisconnected(true);
@@ -15,21 +25,78 @@ export default function CaseRunEvents({ runId }) {
       try {
         const payload = JSON.parse(event.data);
         if (String(payload.runId) !== String(runId)) return;
+        setSnapshot((previous) => ({
+          ...payload,
+          steps: payload.status === 'COMPLETED' && !payload.steps?.length
+            ? previous?.steps : payload.steps,
+        }));
         if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(payload.status)) {
           source.close();
+          router.refresh();
         }
         setIsDisconnected(false);
-        router.refresh();
       } catch {
         setIsDisconnected(true);
       }
     });
     return () => source.close();
-  }, [runId, router]);
+  }, [runId, router, initialStatus]);
 
-  return isDisconnected ? (
-    <p role="status" className="text-gre-muted">
-      실시간 연결을 확인하고 있어요. 연결이 복구되면 상태를 다시 조회합니다.
-    </p>
-  ) : null;
+  useEffect(() => {
+    if (!isDisconnected) return undefined;
+    router.refresh();
+    const timer = window.setInterval(() => router.refresh(), 4000);
+    return () => window.clearInterval(timer);
+  }, [isDisconnected, router]);
+
+  const isInitialTerminal = !['PENDING', 'PROCESSING'].includes(initialStatus);
+  const steps = (isInitialTerminal || isDisconnected ? initialSteps : snapshot?.steps)
+    ?? initialSteps ?? [];
+  const status = isInitialTerminal || isDisconnected ? initialStatus : snapshot?.status ?? initialStatus;
+  const stepStatuses = {
+    PENDING: '대기 중',
+    PROCESSING: '진행 중',
+    COMPLETED: '완료',
+    FAILED: '실패',
+    CANCELLED: '취소됨',
+  };
+  return (
+    <>
+        <ul aria-label="AI 실행 단계" className="grid grid-cols-[repeat(5,minmax(7.5rem,1fr))] gap-2 overflow-x-auto pb-2">
+          {AGENT_CARDS.map(({ id, label }) => {
+            const matches = steps.filter((step) =>
+              id === 'image-analysis' ? step.stepId.startsWith('image-analysis-') : step.stepId === id);
+            const step = matches.findLast((item) => item.status === 'PROCESSING')
+              ?? matches.findLast((item) => item.status === 'FAILED') ?? matches.at(-1);
+            const stepStatus = step?.status ?? (['PENDING', 'PROCESSING'].includes(status) ? 'PENDING' : null);
+            const isProcessing = stepStatus === 'PROCESSING';
+            return (
+              <li key={id} className={`min-w-0 rounded-lg border px-3 py-2 text-sm leading-snug ${
+                isProcessing ? 'border-gre-accent bg-gre-selection' : 'border-gre-border bg-white'
+              }`}>
+                <p className="font-semibold wrap-anywhere">{label}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-gre-muted">
+                  {isProcessing && (
+                    <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-2 border-gre-accent border-r-transparent motion-safe:animate-spin" />
+                  )}
+                  {stepStatus === null ? '미실행' : stepStatuses[stepStatus] ?? '상태 확인 필요'}
+                </p>
+                {step?.summary && (
+                  <p className="mt-1 text-xs wrap-anywhere text-gre-muted">{step.summary}</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      {isDisconnected && (
+        <p role="status" className="text-gre-muted">
+          실시간 연결을 확인하고 있어요. 연결이 복구되면 상태를 다시 조회합니다.
+        </p>
+      )}
+      {status === 'FAILED' && (
+        <p role="alert">AI 실행에 실패했어요. 최신 실행 상태를 확인해 주세요.</p>
+      )}
+      {status === 'CANCELLED' && <p role="status">새 요청으로 대체되어 실행이 취소됐어요.</p>}
+    </>
+  );
 }
