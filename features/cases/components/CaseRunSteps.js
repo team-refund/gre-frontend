@@ -2,6 +2,7 @@ import { ConceptBadge } from '@/components/ui/ConceptLayout';
 
 const STEP_LABELS = {
   ORCHESTRATOR: '지휘자 · 검토 계획 및 결과 종합',
+  ORCHESTRATOR_DECISION: '지휘자 · 다음 행동 판단',
   EVIDENCE_ANALYSIS: '사진 분석 AI · 첨부 증빙 검토',
   CASE_REVIEW: '사건 검토 AI · 사건·이메일·증빙 정보 검토',
   POLICY_REVIEW: '정책 검토 · 환불 정책 검색 및 근거 정리',
@@ -18,6 +19,7 @@ const STATUS_LABELS = {
 
 const LEGACY_STEP_TYPES = {
   orchestrator: 'ORCHESTRATOR',
+  'orchestrator-decision': 'ORCHESTRATOR_DECISION',
   'case-review': 'CASE_REVIEW',
   'policy-review': 'POLICY_REVIEW',
 };

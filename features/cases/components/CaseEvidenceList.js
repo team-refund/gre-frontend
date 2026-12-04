@@ -26,16 +26,16 @@ export default function CaseEvidenceList({ evidences, caseId, isDetail = false }
   }
 
   return (
-    <ul className={isDetail ? 'text-sm' : 'grid gap-4 text-sm sm:grid-cols-2'}>
+    <ul className={isDetail ? 'text-sm' : 'grid gap-6 text-sm sm:grid-cols-2'}>
       {evidences.map((evidence) => (
-        <li key={evidence.id} className="min-w-0 space-y-3 rounded-lg border border-gre-border p-3">
+        <li key={evidence.id} className="flex min-w-0 flex-col gap-5 rounded-lg border border-gre-border p-5">
           {caseId && (isDetail ? (
             <CaseEvidencePhoto caseId={caseId} evidence={evidence} isDetail />
           ) : (
             <Link href={{
               pathname: '/cases/detail/evidence',
               query: { id: caseId, evidenceId: String(evidence.id) },
-            }} scroll={false} aria-label={`${evidence.filename || '증빙 사진'} 크게 보기`}>
+            }} className="block" scroll={false} aria-label={`${evidence.filename || '증빙 사진'} 크게 보기`}>
               <CaseEvidencePhoto caseId={caseId} evidence={evidence} />
             </Link>
           ))}
@@ -55,17 +55,19 @@ export default function CaseEvidenceList({ evidences, caseId, isDetail = false }
               </div>
             )}
           </div>
-          <ConceptBadge tone={evidence.analysisStatus === 'COMPLETED' ? 'success' : 'neutral'}>
-            {Object.hasOwn(ANALYSIS_STATUS, evidence.analysisStatus)
-              ? ANALYSIS_STATUS[evidence.analysisStatus]
-              : '상태 확인 필요'}
-          </ConceptBadge>
-          {caseId && !isDetail && (
-            <ConceptLink href={{
-              pathname: '/cases/detail/evidence',
-              query: { id: caseId, evidenceId: String(evidence.id) },
-            }} scroll={false}>상세 보기</ConceptLink>
-          )}
+          <div className="mt-auto flex flex-wrap items-center gap-4 border-t border-gre-border pt-4">
+            <ConceptBadge tone={evidence.analysisStatus === 'COMPLETED' ? 'success' : 'neutral'}>
+              {Object.hasOwn(ANALYSIS_STATUS, evidence.analysisStatus)
+                ? ANALYSIS_STATUS[evidence.analysisStatus]
+                : '상태 확인 필요'}
+            </ConceptBadge>
+            {caseId && !isDetail && (
+              <ConceptLink href={{
+                pathname: '/cases/detail/evidence',
+                query: { id: caseId, evidenceId: String(evidence.id) },
+              }} scroll={false}>상세 보기</ConceptLink>
+            )}
+          </div>
         </li>
       ))}
     </ul>
