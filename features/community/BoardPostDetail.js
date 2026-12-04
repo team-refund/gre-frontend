@@ -1,11 +1,14 @@
 'use client';
 
+import { COMMUNITY_CONTENT_WIDTH, COMMUNITY_DETAIL_GRID } from './communityLayout';
+
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ConceptBadge, ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
+import { ConceptBadge, ConceptCard, ConceptPage } from '@/components/ui/ConceptLayout';
 import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser } from './api/posts';
 import { BOARDS } from './boards';
+import { getRelatedPosts } from './api/posts';
 
 const BOARD_TYPES = {
   'free-posts': 'free',
@@ -31,6 +34,22 @@ export default function BoardPostDetail({ slug, postId }) {
   const [editedContent, setEditedContent] = useState('');
   const board = BOARDS.find((item) => item.slug === slug);
   const [post, setPost] = useState(null);
+  const [relatedPosts, setRelatedPosts] = useState(null);
+  const [relatedError, setRelatedError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    getRelatedPosts(BOARD_TYPES[slug], postId, controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) {
+          setRelatedPosts(items);
+          setRelatedError('');
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRelatedError('다른 글을 불러오지 못했습니다.');
+      });
+    return () => controller.abort();
+  }, [slug, postId]);
   const [currentUserId, setCurrentUserId] = useState(null);
   const isPostAuthor = currentUserId !== null && currentUserId === post?.authorId;
   const [comments, setComments] = useState(null);
@@ -168,10 +187,16 @@ export default function BoardPostDetail({ slug, postId }) {
   }
 
   return (
-    <ConceptPage community contentWidth="max-w-[960px]" title={post?.title ?? board.title}
-      action={<ConceptLink href={`/community/${slug}`}>← 목록으로</ConceptLink>}>
+    <ConceptPage community contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title}
+      navigation={<Link href={`/community/${slug}`}
+        className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 목록으로</Link>}>
+      <div className={COMMUNITY_DETAIL_GRID}>
+      <div className="min-w-0">
       {post ? (
         <ConceptCard>
+          <h2 className="mb-4 text-2xl font-bold leading-snug tracking-tight wrap-anywhere">
+            {post.title}
+          </h2>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-gre-muted">
             작성자: {post.authorId} · 조회: {post.viewCount} ·{' '}
@@ -341,6 +366,28 @@ export default function BoardPostDetail({ slug, postId }) {
         {comments && commentMessage && <p role="status" className="mt-2 text-sm">{commentMessage}</p>}
 
       </ConceptCard>
+      </div>
+      <aside className="min-w-0 @4xl:sticky @4xl:top-4" aria-label="같은 게시판의 다른 글">
+        <ConceptCard title={slug === 'question-posts' ? '같은 분류의 질문' : slug === 'dispute-posts' ? '같은 피해 유형의 사례' : '다른 게시글'}>
+          {relatedError ? <p role="status" className="text-sm text-gre-muted">{relatedError}</p>
+            : relatedPosts === null ? <p role="status" className="text-sm text-gre-muted">불러오는 중…</p>
+              : relatedPosts.length === 0 ? <p className="text-sm text-gre-muted">아직 다른 글이 없습니다.</p>
+                : <ul className="divide-y divide-gre-border">
+                  {relatedPosts.map((item) => (
+                    <li key={item.postId} className="py-3 first:pt-0">
+                      <Link className="block text-sm font-medium hover:text-gre-accent"
+                        href={`/community/${slug}/detail?postId=${item.postId}`}>{item.title}</Link>
+                      {(item.questionStatus || item.resolutionStatus) && (
+                        <p className="mt-1 text-xs text-gre-muted">
+                          {QUESTION_STATUS_LABELS[item.questionStatus] || RESOLUTION_LABELS[item.resolutionStatus]}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>}
+        </ConceptCard>
+      </aside>
+      </div>
     </ConceptPage>
   );
 }

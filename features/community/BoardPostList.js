@@ -1,5 +1,7 @@
 'use client';
 
+import { COMMUNITY_CONTENT_WIDTH } from './communityLayout';
+
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ConceptBadge, ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
@@ -47,7 +49,7 @@ export default function BoardPostList({ slug, pageNo }) {
   }, [slug, pageNo]);
 
   return (
-    <ConceptPage community contentWidth="max-w-[1080px]" title={board.title} description={board.description}
+    <ConceptPage community contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title} description={board.description}
       navigation={<Link href="/community"
         className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 커뮤니티 홈</Link>}
       action={<ConceptLink href={`/community/create-post?board=${slug}`} primary>＋ 글쓰기</ConceptLink>}>

@@ -1,5 +1,10 @@
 import { httpClient } from '@/lib/api/httpClient';
 
+export async function getRelatedPosts(boardType, postId, signal) {
+  const { data } = await httpClient(`/api/community/${boardType}/posts/${postId}/related`, { signal });
+  return data;
+}
+
 export async function generatePostDraft(caseId, boardType, revision) {
   const { data } = await httpClient('/api/community/post-drafts', {
     method: 'POST',

@@ -1,9 +1,11 @@
 'use client';
 
+import { COMMUNITY_CONTENT_WIDTH, COMMUNITY_DETAIL_GRID } from './communityLayout';
+
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
+import { ConceptCard, ConceptPage } from '@/components/ui/ConceptLayout';
 import { getApiErrorMessage } from '@/lib/api/getApiErrorMessage';
 import {
   generatePostDraft,
@@ -17,6 +19,11 @@ import { getCaseStatusLabel } from '@/features/cases/caseDisplay';
 import { BOARDS } from './boards';
 
 const TYPES = { 'free-posts': 'free', 'question-posts': 'questions', 'dispute-posts': 'disputes' };
+const WRITING_REQUESTS = [
+  ['자연스럽게', '문장을 자연스럽게 다듬어 주세요.'],
+  ['더 짧게', '핵심만 남겨 더 짧게 정리해 주세요.'],
+  ['문단 정리', '내용에 맞게 문단을 나눠 주세요.'],
+];
 const MAX_LENGTHS = { title: 255, merchantName: 255, purchaseSite: 500 };
 const DEFAULT_POST_VALUES = {
   resolutionStatus: 'IN_PROGRESS',
@@ -55,6 +62,7 @@ export default function BoardPostForm({ slug, postId }) {
   const [polishMessage, setPolishMessage] = useState('');
   const polishLogRef = useRef(null);
   const bodyInputRef = useRef(null);
+  const panelAnchorRef = useRef(null);
   const [isGeneratingDraft, setIsGeneratingDraft] = useState(false);
   const isCaseBusy = isLoadingCases || isGeneratingDraft;
   const currentBody = values?.content ?? '';
@@ -63,6 +71,27 @@ export default function BoardPostForm({ slug, postId }) {
   const lastPolishTurn = polishTurns.at(-1);
   const polishSource = lastPolishTurn?.sourceBody === currentBody
     ? lastPolishTurn.content : currentBody;
+  const isFormReady = values !== null;
+
+  useEffect(() => {
+    const anchor = panelAnchorRef.current;
+    if (!anchor) return;
+
+    function updatePanelTop() {
+      const formTop = anchor.getBoundingClientRect().top + window.scrollY;
+      const lowestTop = Math.max(16, window.innerHeight - 360);
+      anchor.style.setProperty('--writing-panel-top', `${Math.min(formTop, lowestTop)}px`);
+    }
+
+    updatePanelTop();
+    const observer = new ResizeObserver(updatePanelTop);
+    observer.observe(anchor.parentElement);
+    window.addEventListener('resize', updatePanelTop);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updatePanelTop);
+    };
+  }, [isFormReady, postId]);
 
   useEffect(() => {
     const log = polishLogRef.current;
@@ -245,7 +274,11 @@ export default function BoardPostForm({ slug, postId }) {
   const supportsCaseDraft = board.slug !== 'free-posts';
 
   return (
-    <ConceptPage community contentWidth={showDraftPanel ? "max-w-[1200px]" : "max-w-[960px]"} title={`${board.title} ${postId ? '수정' : '글쓰기'}`}>
+    <ConceptPage community
+      contentWidth={COMMUNITY_CONTENT_WIDTH}
+      title={`${board.title} ${postId ? '수정' : '글쓰기'}`}
+      navigation={<Link href={`/community/${board.slug}`}
+        className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 목록으로</Link>}>
       {!postId && (
         <nav aria-label="게시판 분류" className="mb-6 flex flex-wrap gap-2">
           {BOARDS.map((item) => (
@@ -258,7 +291,7 @@ export default function BoardPostForm({ slug, postId }) {
         </nav>
       )}
       {values && (
-        <div className={showDraftPanel ? "grid items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_380px]" : ""}>
+        <div className={showDraftPanel ? COMMUNITY_DETAIL_GRID : ''}>
           <form className="min-w-0" onSubmit={handleSubmit} noValidate>
             <ConceptCard>
               {fields.map(([name, label]) => (
@@ -333,148 +366,201 @@ export default function BoardPostForm({ slug, postId }) {
                   </label>
                 </Fragment>
               ))}
-              <button className="gre-button gre-button-primary" disabled={isSaving || isCaseBusy}>
-                {isSaving ? '저장 중' : '저장'}
-              </button>
-              {!postId && (
-                <button type="button" className="gre-button" onClick={handleResetForm}
-                  disabled={isSaving || isCaseBusy}>입력 초기화</button>
-              )}
-              <ConceptLink href={`/community/${board.slug}`}>목록으로</ConceptLink>
+              <div className="flex flex-wrap items-center gap-3">
+                <button className="gre-button gre-button-primary" disabled={isSaving || isCaseBusy}>
+                  {isSaving ? '저장 중' : '저장'}
+                </button>
+                {!postId && (
+                  <button type="button" className="gre-button" onClick={handleResetForm}
+                    disabled={isSaving || isCaseBusy}>입력 초기화</button>
+                )}
+              </div>
             </ConceptCard>
           </form>
           {showDraftPanel && (
-            <aside aria-label="AI 글쓰기 도우미"
-              className="min-w-0 @4xl:top-4 @4xl:[@media(min-height:600px)]:sticky">
-              <ConceptCard title="AI 글쓰기 도우미">
-                <div className="min-w-0">
-                  {selectedCase && !isCasePickerOpen ? (
-                    <div className="flex items-center justify-between gap-3 border-b border-gre-border pb-3">
-                      <span className="min-w-0 truncate text-sm font-medium"
-                        title={selectedCase.title || selectedCase.merchantName}>
-                        #{selectedCase.id} {selectedCase.title || selectedCase.merchantName}
-                        {' · '}{getCaseStatusLabel(selectedCase.status)}
-                      </span>
-                      <button type="button" className="gre-button shrink-0"
-                        onClick={() => setIsCasePickerOpen(true)} disabled={isCaseBusy || isSaving}>
-                        변경
+            <div ref={panelAnchorRef} className="min-w-0">
+              <aside aria-label="AI 글쓰기 도우미"
+                className="min-w-0 @4xl:fixed @4xl:top-[var(--writing-panel-top,72px)] @4xl:w-[320px]
+                  @4xl:max-h-[calc(100dvh-var(--writing-panel-top,72px)-1rem)] @4xl:overflow-y-auto">
+                <section className="min-w-0 overflow-hidden rounded-2xl border border-gre-border
+                  bg-white shadow-[0_8px_30px_rgb(41_63_135/7%)]">
+                  <header className="flex items-center gap-3 border-b border-gre-border
+                    bg-linear-to-br from-gre-selection to-white px-5 py-4">
+                    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center
+                      rounded-xl bg-gre-accent text-lg text-white">✦</span>
+                    <h2 className="text-base font-bold tracking-tight">AI 글쓰기 도우미</h2>
+                  </header>
+                  <div className="min-w-0 p-4">
+                    {selectedCase && !isCasePickerOpen ? (
+                      <div className="flex items-center justify-between gap-3 rounded-xl bg-gre-canvas px-3 py-2.5">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold"
+                            title={selectedCase.title || selectedCase.merchantName}>
+                            #{selectedCase.id} {selectedCase.title || selectedCase.merchantName}
+                          </p>
+                          <p className="mt-0.5 text-xs text-gre-muted">{getCaseStatusLabel(selectedCase.status)}</p>
+                        </div>
+                        <button type="button" className="shrink-0 rounded-md px-2 py-2 text-xs font-semibold
+                          text-gre-accent hover:bg-gre-selection focus-visible:outline-2
+                          focus-visible:outline-gre-accent disabled:opacity-50"
+                          onClick={() => setIsCasePickerOpen(true)} disabled={isCaseBusy || isSaving}>
+                          변경
+                        </button>
+                      </div>
+                    ) : supportsCaseDraft && (
+                      <button type="button" className="flex w-full items-center justify-between gap-2
+                        rounded-xl border border-gre-border bg-gre-canvas px-3 py-2.5 text-left
+                        text-sm font-semibold hover:bg-gre-selection focus-visible:outline-2
+                        focus-visible:outline-gre-accent disabled:opacity-50" disabled={isCaseBusy || isSaving}
+                        aria-expanded={isCasePickerOpen}
+                        onClick={() => {
+                          if (isCasePickerOpen) setIsCasePickerOpen(false);
+                          else if (casePage) setIsCasePickerOpen(true);
+                          else handleLoadCases();
+                        }}>
+                        {isLoadingCases ? '불러오는 중…' : isCasePickerOpen ? '사건 선택 닫기' : '내 사건 불러오기'}
+                        <span aria-hidden="true" className="text-gre-muted">{isCasePickerOpen ? '−' : '+'}</span>
                       </button>
-                    </div>
-                  ) : supportsCaseDraft && <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" className="gre-button" disabled={isCaseBusy || isSaving}
-                      aria-expanded={isCasePickerOpen}
-                      onClick={() => {
-                        if (isCasePickerOpen) setIsCasePickerOpen(false);
-                        else if (casePage) setIsCasePickerOpen(true);
-                        else handleLoadCases();
-                      }}>
-                      {isLoadingCases ? '불러오는 중…' : isCasePickerOpen ? '사건 선택 닫기' : '내 사건 불러오기'}
-                    </button>
-                  </div>}
-                  {isCasePickerOpen && casePage?.cases.length > 0 && (
-                    <div className="mt-3 flex flex-wrap items-end gap-2">
-                      <label className="gre-label w-full">사건 선택
-                        <select className="gre-field" value={selectedCaseId}
-                          onChange={(event) => {
-                            setSelectedCaseId(event.target.value);
-                            if (event.target.value) setIsCasePickerOpen(false);
-                            setDraft(null);
-                            setRevisionInstructions('');
-                            setCaseMessage('');
-                          }}
+                    )}
+                    {isCasePickerOpen && casePage?.cases.length > 0 && (
+                      <div className="mt-3 flex flex-wrap items-end gap-2">
+                        <label className="gre-label w-full">사건 선택
+                          <select className="gre-field" value={selectedCaseId}
+                            onChange={(event) => {
+                              setSelectedCaseId(event.target.value);
+                              if (event.target.value) setIsCasePickerOpen(false);
+                              setDraft(null);
+                              setRevisionInstructions('');
+                              setCaseMessage('');
+                            }}
+                            disabled={isCaseBusy || isSaving}>
+                            <option value="">사건을 선택해 주세요.</option>
+                            {casePage.cases.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                #{item.id} {item.title || item.merchantName} · {getCaseStatusLabel(item.status)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    )}
+                    {isCasePickerOpen && casePage && casePage.totalElements > casePage.size && (
+                      <div className="mt-3 flex items-center justify-end gap-2">
+                        <button type="button" className="gre-button" disabled={casePage.page === 0 || isCaseBusy || isSaving}
+                          onClick={() => handleLoadCases(casePage.page - 1)}>이전</button>
+                        <span className="text-xs text-gre-muted">{casePage.page + 1} / {Math.ceil(casePage.totalElements / casePage.size)}</span>
+                        <button type="button" className="gre-button"
+                          disabled={(casePage.page + 1) * casePage.size >= casePage.totalElements || isCaseBusy || isSaving}
+                          onClick={() => handleLoadCases(casePage.page + 1)}>다음</button>
+                      </div>
+                    )}
+                    {selectedCaseId && !isCasePickerOpen && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <button type="button" className="gre-button px-2.5 text-xs" onClick={handleImportCase}
+                          disabled={isCaseBusy || isSaving}>정보 불러오기</button>
+                        <button type="button" className="gre-button gre-button-primary px-2.5 text-xs"
+                          onClick={() => handleGenerateDraft()}
                           disabled={isCaseBusy || isSaving}>
-                          <option value="">사건을 선택해 주세요.</option>
-                          {casePage.cases.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              #{item.id} {item.title || item.merchantName} · {getCaseStatusLabel(item.status)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                  )}
-                  {isCasePickerOpen && casePage && casePage.totalElements > casePage.size && (
-                    <div className="mt-3 flex items-center justify-end gap-2">
-                      <button type="button" className="gre-button" disabled={casePage.page === 0 || isCaseBusy || isSaving}
-                        onClick={() => handleLoadCases(casePage.page - 1)}>이전</button>
-                      <span className="text-xs text-gre-muted">{casePage.page + 1} / {Math.ceil(casePage.totalElements / casePage.size)}</span>
-                      <button type="button" className="gre-button"
-                        disabled={(casePage.page + 1) * casePage.size >= casePage.totalElements || isCaseBusy || isSaving}
-                        onClick={() => handleLoadCases(casePage.page + 1)}>다음</button>
-                    </div>
-                  )}
-                  {selectedCaseId && !isCasePickerOpen && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" className="gre-button" onClick={handleImportCase}
-                        disabled={isCaseBusy || isSaving}>정보 불러오기</button>
-                      <button type="button" className="gre-button" onClick={() => handleGenerateDraft()}
-                        disabled={isCaseBusy || isSaving}>
-                        {isGeneratingDraft ? 'AI 처리 중…' : 'AI 초안 작성'}
-                      </button>
-                    </div>
-                  )}
-                  {caseMessage && <p role="status" className="mt-2 text-sm">{caseMessage}</p>}
-                  {isCasePickerOpen && !casePage && caseMessage && !isLoadingCases && (
-                    <button type="button" className="gre-button mt-2" disabled={isSaving}
-                      onClick={() => handleLoadCases()}>다시 조회</button>
-                  )}
-                  {!selectedCaseId && (
-                    <form className={supportsCaseDraft ? 'mt-4' : undefined} onSubmit={handlePolishDraft}>
-                      {polishTurns.length > 0 && (
-                        <div ref={polishLogRef} role="log" aria-label="글 다듬기 대화"
-                          className="mb-4 max-h-[clamp(8rem,calc(100dvh-25rem),24rem)] space-y-3 overflow-y-auto pr-1">
-                          {polishTurns.map(({ instructions, content }, index) => (
-                            <div key={index} className="space-y-2 text-sm">
-                              <p className="ml-6 whitespace-pre-wrap wrap-anywhere rounded-lg bg-gre-accent/10 p-3">
-                                {instructions}
-                              </p>
-                              <div className="mr-6 rounded-lg border border-gre-border p-3">
-                                <p className="whitespace-pre-wrap wrap-anywhere">{content}</p>
-                                <button type="button" className="gre-button mt-2"
-                                  disabled={isCaseBusy || isSaving}
-                                  onClick={() => {
-                                    if (applyAiContent(content)) setPolishMessage('본문에 적용했습니다.');
-                                  }}>본문에 적용</button>
+                          {isGeneratingDraft ? 'AI 처리 중…' : 'AI 초안 작성'}
+                        </button>
+                      </div>
+                    )}
+                    {caseMessage && (
+                      <p role="status" className="mt-3 rounded-lg bg-gre-canvas px-3 py-2 text-xs leading-relaxed text-gre-text">
+                        {caseMessage}
+                      </p>
+                    )}
+                    {isCasePickerOpen && !casePage && caseMessage && !isLoadingCases && (
+                      <button type="button" className="gre-button mt-2" disabled={isSaving}
+                        onClick={() => handleLoadCases()}>다시 조회</button>
+                    )}
+                    {!selectedCaseId && (
+                      <form className={supportsCaseDraft ? 'mt-4' : undefined} onSubmit={handlePolishDraft}>
+                        {polishTurns.length > 0 && (
+                          <div ref={polishLogRef} role="log" aria-label="글 다듬기 대화"
+                            className="mb-4 max-h-[clamp(8rem,calc(100dvh-25rem),24rem)] space-y-3 overflow-y-auto pr-1">
+                            {polishTurns.map(({ instructions, content }, index) => (
+                              <div key={index} className="space-y-2 text-sm">
+                                <p aria-label="내 요청" className="ml-auto max-w-[88%] rounded-2xl
+                                  rounded-br-sm bg-gre-selection px-3 py-2.5 leading-relaxed
+                                  whitespace-pre-wrap wrap-anywhere">
+                                  {instructions}
+                                </p>
+                                <div className="mr-4 rounded-2xl rounded-bl-sm bg-gre-canvas p-3">
+                                  <p className="text-xs font-semibold text-gre-accent">AI 제안</p>
+                                  <p className="mt-1.5 leading-relaxed whitespace-pre-wrap wrap-anywhere">{content}</p>
+                                  <button type="button" className="mt-2 rounded-md px-1.5 py-1.5
+                                    text-xs font-semibold text-gre-accent hover:bg-gre-selection
+                                    focus-visible:outline-2 focus-visible:outline-gre-accent disabled:opacity-50"
+                                    disabled={isCaseBusy || isSaving}
+                                    onClick={() => {
+                                      if (applyAiContent(content)) setPolishMessage('본문에 적용했습니다.');
+                                    }}>본문에 적용</button>
+                                </div>
                               </div>
-                            </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mb-2.5 flex flex-wrap gap-1.5" aria-label="빠른 수정 요청">
+                          {WRITING_REQUESTS.map(([label, instruction]) => (
+                            <button key={label} type="button" disabled={isCaseBusy || isSaving}
+                              className="rounded-full border border-gre-border px-2.5 py-1.5 text-xs
+                                font-medium text-gre-text hover:border-gre-accent/40 hover:bg-gre-selection
+                                focus-visible:outline-2 focus-visible:outline-gre-accent disabled:opacity-50"
+                              onClick={() => setPolishInstructions(instruction)}>{label}</button>
                           ))}
                         </div>
-                      )}
-                      <label className="gre-label">
-                        AI에게 요청하기
-                        <textarea className="gre-field" rows={2} value={polishInstructions}
-                          placeholder="예: 이 글을 더 자연스럽게 다듬어 줘."
-                          onChange={(event) => setPolishInstructions(event.target.value)}
-                          disabled={isCaseBusy || isSaving} />
-                      </label>
-                      {!currentBody.trim() && (
-                        <p className="mt-2 text-xs text-gre-muted">본문에 메모나 내용을 입력해 주세요.</p>
-                      )}
-                      <button type="submit" className="gre-button mt-3"
-                        disabled={!currentBody.trim() || !polishInstructions.trim() || isCaseBusy || isSaving}>
-                        {isGeneratingDraft ? '답변 작성 중…' : '보내기'}
-                      </button>
-                      {polishMessage && <p role="status" className="mt-2 text-sm">{polishMessage}</p>}
-                    </form>
-                  )}
-                  {draft && !isCasePickerOpen && (
-                    <div className="mt-4 border-t border-gre-border pt-4">
-                      <label className="gre-label">
-                        수정 요청
-                        <textarea className="gre-field" rows={2} value={revisionInstructions}
-                          placeholder="예: 더 짧게 정리해 주세요."
-                          onChange={(event) => setRevisionInstructions(event.target.value)}
-                          disabled={isCaseBusy || isSaving} />
-                      </label>
-                      <button type="button" className="gre-button mt-3" onClick={handleReviseDraft}
-                        disabled={isCaseBusy || isSaving || !caseDraftContent?.trim() || !revisionInstructions.trim()}>
-                        수정 요청
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </ConceptCard>
-            </aside>
+                        <div className="rounded-xl border border-gre-border bg-white p-2.5
+                          focus-within:border-gre-accent/60 focus-within:ring-2 focus-within:ring-gre-accent/10">
+                          <textarea aria-label="AI에게 요청하기" rows={2} value={polishInstructions}
+                            className="block w-full resize-none px-1 py-1 text-sm outline-none placeholder:text-gre-muted"
+                            placeholder="AI에게 어떻게 다듬을지 알려 주세요."
+                            onChange={(event) => setPolishInstructions(event.target.value)}
+                            disabled={isCaseBusy || isSaving} />
+                          <div className="mt-1 flex items-center justify-between gap-2">
+                            <span className="px-1 text-xs text-gre-muted" role="status">
+                              {isGeneratingDraft ? '답변 작성 중…' : !currentBody.trim() ? '본문을 먼저 입력해 주세요.' : ''}
+                            </span>
+                            <button type="submit" className="ml-auto rounded-lg bg-gre-accent px-3 py-2
+                              text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2
+                              focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50"
+                              disabled={!currentBody.trim() || !polishInstructions.trim() || isCaseBusy || isSaving}>
+                              보내기
+                            </button>
+                          </div>
+                        </div>
+                        {polishMessage && <p role="status" className="mt-2 text-sm">{polishMessage}</p>}
+                      </form>
+                    )}
+                  {selectedCaseId && !isCasePickerOpen && (
+                      <div className="mt-4 rounded-xl border border-gre-border bg-gre-canvas p-3">
+                      <div className="mb-2.5 flex flex-wrap gap-1.5" aria-label="빠른 수정 요청">
+                        {WRITING_REQUESTS.map(([label, instruction]) => (
+                          <button key={label} type="button" disabled={isCaseBusy || isSaving}
+                            className="rounded-full border border-gre-border bg-white px-2.5 py-1.5 text-xs
+                              font-medium text-gre-text hover:border-gre-accent/40 hover:bg-gre-selection
+                              focus-visible:outline-2 focus-visible:outline-gre-accent disabled:opacity-50"
+                            onClick={() => setRevisionInstructions(instruction)}>{label}</button>
+                        ))}
+                      </div>
+                        <label className="grid gap-2 text-sm font-semibold">
+                          수정 요청
+                          <textarea className="gre-field resize-none" rows={2} value={revisionInstructions}
+                            placeholder="예: 더 짧게 정리해 주세요."
+                            onChange={(event) => setRevisionInstructions(event.target.value)}
+                            disabled={isCaseBusy || isSaving} />
+                        </label>
+                        <button type="button" className="gre-button gre-button-primary mt-2"
+                          onClick={handleReviseDraft}
+                          disabled={isCaseBusy || isSaving || !caseDraftContent?.trim() || !revisionInstructions.trim()}>
+                          수정 요청
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </aside>
+            </div>
           )}
         </div>
       )}
