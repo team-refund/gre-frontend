@@ -5,7 +5,8 @@ import { COMMUNITY_CONTENT_WIDTH } from './communityLayout';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ConceptBadge, ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
-import { listPosts } from './api/posts';
+import { getCurrentCommunityUser, listPosts } from './api/posts';
+import { useCurrentUser } from '@/contexts/CurrentUserContext';
 import { BOARDS } from './boards';
 
 const BOARD_TYPES = {
@@ -19,6 +20,16 @@ export default function BoardPostList({ slug, pageNo }) {
   const [result, setResult] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const { userId: loginId } = useCurrentUser();
+  const [currentUserId, setCurrentUserId] = useState(null);
+
+  useEffect(() => {
+    let isActive = true;
+    getCurrentCommunityUser()
+      .then((user) => { if (isActive) setCurrentUserId(user.userId); })
+      .catch(() => { if (isActive) setCurrentUserId(null); });
+    return () => { isActive = false; };
+  }, [loginId]);
   const totalPageNo = result?.pager.totalPageNo ?? 0;
   const firstPageNo = Math.floor((pageNo - 1) / 5) * 5 + 1;
   const pageNumbers = Array.from(
@@ -77,6 +88,10 @@ export default function BoardPostList({ slug, pageNo }) {
                   <div className="flex items-center justify-between gap-4">
                     <h3 className="min-w-0 font-semibold">
                       {post.title}
+                      {currentUserId !== null && post.authorId === currentUserId && (
+                        <span className="ml-2 inline-block rounded bg-gre-selection px-1.5 py-0.5
+                          align-middle text-xs font-semibold text-gre-accent">내 글</span>
+                      )}
                     </h3>
                     {slug === 'question-posts' && (
                       <ConceptBadge tone={post.questionStatus === 'RESOLVED' ? 'success' : 'approval'}>

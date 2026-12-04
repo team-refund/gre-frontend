@@ -18,7 +18,7 @@ export async function polishPostDraft(boardType, currentContent, instructions) {
     method: 'POST',
     data: { boardType, currentContent, instructions },
   });
-  return data.content;
+  return data;
 }
 
 export async function getMyCases(page = 0) {
