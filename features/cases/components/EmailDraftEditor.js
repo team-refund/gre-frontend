@@ -8,6 +8,8 @@ import { ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { gmailErrorMessage } from '@/features/gmail/api/gmailApi';
 import DraftActionIcon from './DraftActionIcon';
 import EmailDraftCard from './EmailDraftCard';
+import EmailDraftTranslation from './EmailDraftTranslation';
+import { useEmailDraftTranslation } from './useEmailDraftTranslation';
 import { formatTimelineDate } from '../caseTimelineEntries';
 
 import {
@@ -33,6 +35,8 @@ const SEND_STATUS = {
 export default function EmailDraftEditor({ draftId }) {
   const router = useRouter();
   const draftFieldsRef = useRef(null);
+  const { preview, requestTranslation, isTranslationOpen, setTranslationOpen } =
+    useEmailDraftTranslation(draftId);
   const [draft, setDraft] = useState(null);
   const [attempt, setAttempt] = useState(null);
   const [action, setAction] = useState('');
@@ -160,6 +164,9 @@ export default function EmailDraftEditor({ draftId }) {
       } else if (result.subject !== draft.subject || result.body !== draft.body) {
         setPreviousAiContent({ subject: draft.subject, body: draft.body });
         setDraft((current) => ({ ...current, subject: result.subject, body: result.body }));
+        if (isTranslationOpen(draft.subject, draft.body)) {
+          void requestTranslation(result.subject, result.body, { keepOpen: true });
+        }
         setNotice('AI 수정 완료');
         setAssistantMessage(result.summary || 'AI 수정안을 이메일 초안에 반영했어요.');
       } else {
@@ -330,6 +337,12 @@ export default function EmailDraftEditor({ draftId }) {
   }
 
   const isFailureStage = hasSendFailed && !action;
+  const isSent = attempt?.status === 'SENT' || (!attempt && draft?.status === 'SENT');
+  const isSuccessStage = isSent && !action && !isSendUnconfirmed;
+  const stageStyle = isFailureStage ? 'bg-red-50 text-red-800'
+    : isSuccessStage ? 'bg-emerald-50 text-emerald-800' : 'text-gre-muted';
+  const stageIconStyle = isFailureStage ? 'text-red-700'
+    : isSuccessStage ? 'text-emerald-700' : 'text-gre-accent';
   const stageMessage = (canRetrySend && action === 'send' ? '재발송 중…' : ACTION_STAGE[action])
     || (isSendUnconfirmed ? '발송 상태 확인 필요' : '')
     || SEND_STATUS[attempt?.status]
@@ -361,11 +374,10 @@ export default function EmailDraftEditor({ draftId }) {
       <div className={draft ? 'grid items-start gap-6 @min-[640px]:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]' : undefined}>
         <EmailDraftCard title="이메일 초안">
           <p role="status" aria-atomic="true"
-            className={`flex items-center gap-2 text-sm ${isFailureStage
-              ? 'w-full bg-red-50 px-3 py-2 text-red-800'
-              : 'text-gre-muted'}`}>
+            className={`flex items-center gap-2 text-sm ${stageStyle}
+              ${isFailureStage || isSuccessStage ? 'w-full px-3 py-2' : ''}`}>
             {stageMessage && (
-              <span aria-hidden="true" className={isFailureStage ? 'text-red-700' : 'text-gre-accent'}>
+              <span aria-hidden="true" className={stageIconStyle}>
                 {stageIcon}
               </span>
             )}
@@ -391,6 +403,9 @@ export default function EmailDraftEditor({ draftId }) {
                       value={draft.body ?? ''} onChange={handleChange} />
                   </label>
                 </fieldset>
+                <EmailDraftTranslation subject={draft.subject} body={draft.body}
+                  preview={preview} onTranslate={requestTranslation}
+                  onToggle={setTranslationOpen} />
                 {canSend && (
                   <div>
                     <details className="border-t border-gre-border pt-3 text-sm">
