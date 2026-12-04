@@ -15,7 +15,7 @@ const PAGE_TITLES = {
 };
 
 export default function TopBar({
-  pathname, isHome, menuId, isMenuOpen, toggleButtonRef, onToggleMenu,
+  pathname, isHome, isMenuOpen,
 }) {
   const title = PAGE_TITLES[pathname] ??
     (pathname?.startsWith('/community/') ? '커뮤니티 / 게시글 상세' : 'GRE');
@@ -26,36 +26,12 @@ export default function TopBar({
         bg-white px-2 @sm:px-4 @4xl:px-12"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <button
-          type="button"
-          ref={toggleButtonRef}
-          onClick={onToggleMenu}
-          aria-controls={menuId}
-          aria-expanded={isMenuOpen}
-          aria-label={isMenuOpen ? '메인 메뉴 닫기' : '메인 메뉴 열기'}
-          className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg
-            text-gre-text hover:bg-gre-selection focus-visible:outline-2
-            focus-visible:outline-gre-accent"
-        >
-          <svg
-            aria-hidden="true"
-            className="size-5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          >
-            <path d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
+        <span aria-hidden="true" className={`shrink-0 motion-safe:transition-[width]
+          motion-safe:duration-220 motion-safe:ease-out ${isMenuOpen ? 'hidden' : 'w-10 @sm:w-8 @4xl:hidden'}`} />
         <span className="truncate text-[13px] text-gre-accent">
           GRE / {isHome ? '홈' : title}
         </span>
       </div>
-      <span className="hidden shrink-0 text-[13px] text-gre-muted @sm:inline">
-        개인 워크스페이스
-      </span>
     </header>
   );
 }

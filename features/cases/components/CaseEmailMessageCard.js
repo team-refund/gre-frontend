@@ -7,7 +7,7 @@ export default function CaseEmailMessageCard({ caseId, caseStatus, message, erro
   return (
     <ConceptCard className="mt-6">
       <header className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">이메일 상세</h2>
+        <h2 className="gre-section-title">이메일 상세</h2>
         <Link href={closeHref} scroll={false} className="gre-button" aria-label="이메일 상세 닫기">
           <span aria-hidden="true">×</span>
         </Link>

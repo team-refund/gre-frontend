@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../styles/cases.css";
 
 @theme {
   --color-gre-text: #172033;
@@ -8,6 +9,10 @@
   --color-gre-selection: #eef1ff;
   --color-gre-canvas: #f7f8fc;
   --color-gre-brand-dot: #c6ed12;
+}
+
+html {
+  font-size: 112.5%;
 }
 
 body {
@@ -33,11 +38,47 @@ body {
 }
 
 @layer components {
+  .gre-page {
+    @apply flex-1 bg-gre-canvas px-4 py-8 text-gre-text @sm:px-6 @4xl:px-12 @4xl:py-10;
+  }
+
+  .gre-page-content {
+    @apply mx-auto max-w-[1112px];
+  }
+
+  .gre-page-header {
+    @apply mb-6 flex flex-wrap items-center justify-between gap-4;
+  }
+
+  .gre-page-title {
+    @apply text-3xl font-bold tracking-tight;
+  }
+
+  .gre-card {
+    @apply min-w-0 rounded-[15px] border border-gre-border bg-white p-6;
+  }
+
+  .gre-status-card {
+    @apply rounded-[10px] border border-gre-border bg-white p-4 @3xl:p-6;
+  }
+
+  .gre-section-title {
+    font-size: var(--gre-card-title-size, 1.125rem);
+    @apply font-bold leading-normal;
+  }
+
+  .gre-subsection-title {
+    font-size: var(--gre-subsection-title-size, 1rem);
+    @apply font-bold leading-normal;
+  }
+
   .gre-button {
     @apply inline-flex min-h-10 shrink-0 items-center justify-center rounded-[11px]
       border border-gre-border bg-white px-3.5 text-sm font-semibold
       hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent
       disabled:cursor-not-allowed disabled:opacity-50;
+    font-size: var(--gre-control-font-size, 0.875rem);
+    min-height: var(--gre-button-min-height, 2.5rem);
   }
 
   .gre-button-primary {
@@ -48,9 +89,11 @@ body {
     @apply w-full rounded-[9px] border border-gre-border bg-white px-3 py-2.5 text-sm
       font-normal text-gre-text placeholder:text-gre-muted focus-visible:outline-2
       focus-visible:outline-gre-accent;
+    font-size: var(--gre-control-font-size, 0.875rem);
   }
 
   .gre-label {
     @apply grid min-w-0 gap-2 text-sm font-semibold;
+    font-size: var(--gre-control-font-size, 0.875rem);
   }
 }
