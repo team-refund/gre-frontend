@@ -1,9 +1,10 @@
 import Link from 'next/link';
 
-export function ConceptPage({ title, description, action, backLink, children }) {
+export function ConceptPage({ title, description, action, backLink, navigation, community = false, contentWidth, children }) {
   return (
-    <main className="gre-page">
-      <div className="gre-page-content">
+    <main className={community ? 'gre-page gre-community' : 'gre-page'}>
+      <div className={`gre-page-content ${contentWidth ?? (community ? 'max-w-[1200px]' : '')}`}>
+        {navigation && <div className="mb-4">{navigation}</div>}
         {backLink && <div className="mb-5">{backLink}</div>}
         <div className="gre-page-header">
           <div>

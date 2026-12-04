@@ -1,5 +1,15 @@
 import { httpClient } from '@/lib/api/httpClient';
 
+export async function getMyCases(page = 0) {
+  const response = await httpClient('/api/cases', { method: 'GET', params: { page } });
+  return response.data;
+}
+
+export async function getMyCase(caseId) {
+  const response = await httpClient(`/api/cases/${encodeURIComponent(caseId)}`, { method: 'GET' });
+  return response.data;
+}
+
 export async function getCommunityPreview() {
   const response = await httpClient('/api/community/preview', { method: 'GET' });
   return response.data;
