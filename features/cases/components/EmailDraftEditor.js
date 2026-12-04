@@ -26,7 +26,7 @@ const ACTION_STAGE = {
 const SEND_STATUS = {
   SENDING: '발송 중',
   SENT: '발송 완료',
-  FAILED: '발송 실패',
+  FAILED: '이메일 발송 실패',
   UNKNOWN: '발송 결과 확인 필요',
 };
 
@@ -48,7 +48,10 @@ export default function EmailDraftEditor({ draftId }) {
   const [replyPage, setReplyPage] = useState(0);
   const [replyThreads, setReplyThreads] = useState(null);
   const [replyThreadsError, setReplyThreadsError] = useState('');
-  const canSend = draft?.status === 'FINALIZED' && !attempt && !isSendUnconfirmed;
+  const hasSendFailed = attempt?.status === 'FAILED' && !isSendUnconfirmed;
+  const canRetrySend = hasSendFailed && Number.isInteger(attempt.attemptCount);
+  const canSend = draft?.status === 'FINALIZED'
+    && (!attempt || canRetrySend) && !isSendUnconfirmed;
   const replyThreadId = selectedReplyThread?.threadId;
   const isLoadingReplyThreads = replyThreads === null && !replyThreadsError;
 
@@ -231,7 +234,7 @@ export default function EmailDraftEditor({ draftId }) {
   }
 
   async function handleReopen() {
-    if (!canSend || action) return;
+    if (!canSend || attempt || action) return;
     setAction('reopen');
     setError('');
     setNotice('');
@@ -253,7 +256,10 @@ export default function EmailDraftEditor({ draftId }) {
     setAction('send');
     setError('');
     try {
-      const result = await sendEmailDraft(draftId, window.crypto.randomUUID(), replyThreadId);
+      const result = await sendEmailDraft(
+        draftId, window.crypto.randomUUID(), replyThreadId,
+        canRetrySend ? attempt.attemptCount : undefined,
+      );
       setAttempt(result);
       if (result.status === 'SENT') {
         setDraft((current) => ({ ...current, status: 'SENT' }));
@@ -323,9 +329,10 @@ export default function EmailDraftEditor({ draftId }) {
     }
   }
 
-  const stageMessage = ACTION_STAGE[action]
-    || SEND_STATUS[attempt?.status]
+  const isFailureStage = hasSendFailed && !action;
+  const stageMessage = (canRetrySend && action === 'send' ? '재발송 중…' : ACTION_STAGE[action])
     || (isSendUnconfirmed ? '발송 상태 확인 필요' : '')
+    || SEND_STATUS[attempt?.status]
     || (hasUnsavedChanges
       ? notice ? `${notice} · 저장 안 됨` : '저장 안 됨'
       : notice)
@@ -343,14 +350,25 @@ export default function EmailDraftEditor({ draftId }) {
     ? <Link href={caseDetailHref} className="gre-button" onClick={handleCaseNavigation}>
       ← 사건 상세
     </Link>
-    : error && <ConceptLink href="/cases">← 내 사건</ConceptLink>;
+    : <ConceptLink href="/cases">← 내 사건</ConceptLink>;
 
   return (
-    <ConceptPage title="이메일 초안 작성·발송" action={caseNavigation}>
+    <ConceptPage
+      title="이메일 초안 작성·발송"
+      description="초안을 검토하고 승인한 뒤 Gmail로 보내세요."
+      action={caseNavigation}
+    >
       <div className={draft ? 'grid items-start gap-6 @min-[640px]:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]' : undefined}>
         <EmailDraftCard title="이메일 초안">
-          <p role="status" aria-atomic="true" className="flex items-center gap-2 text-sm text-gre-muted">
-            {stageMessage && <span aria-hidden="true" className="text-gre-accent">{stageIcon}</span>}
+          <p role="status" aria-atomic="true"
+            className={`flex items-center gap-2 text-sm ${isFailureStage
+              ? 'w-full bg-red-50 px-3 py-2 text-red-800'
+              : 'text-gre-muted'}`}>
+            {stageMessage && (
+              <span aria-hidden="true" className={isFailureStage ? 'text-red-700' : 'text-gre-accent'}>
+                {stageIcon}
+              </span>
+            )}
             {stageMessage}
           </p>
           {draft && (
@@ -435,28 +453,28 @@ export default function EmailDraftEditor({ draftId }) {
                     <Link href="/me" className="mr-auto text-sm text-gre-muted underline underline-offset-4">
                       Gmail 연결 관리
                     </Link>
-                  {(canEdit || canSend) && (
+                  {canSend && (
                     <>
-                    {canSend ? (
-                      <>
+                      {!attempt && (
                         <DraftActionIcon action="edit" disabled={Boolean(action)}
                           onClick={handleReopen}
                           label={action === 'reopen' ? '승인 취소 중…' : '승인 취소하고 편집'} />
-                        <DraftActionIcon action="send" onClick={handleSend}
-                          disabled={Boolean(action) || isLoadingReplyThreads}
-                          label={action === 'send' ? '발송 요청 중…'
-                            : replyThreadId ? 'Gmail로 답장' : 'Gmail로 발송'} />
-                      </>
-                    ) : (
-                      <>
-                        <DraftActionIcon action="save" onClick={() => handleDraftSubmit()}
-                          disabled={Boolean(action)}
-                          label={action === 'save' ? '저장 중…' : '초안 저장'} />
-                        <DraftActionIcon action="approve" onClick={() => handleDraftSubmit(true)}
-                          disabled={Boolean(action)}
-                          label={action === 'approve' ? '승인 중…' : '발송 승인'} />
-                      </>
-                    )}
+                      )}
+                      <DraftActionIcon action={canRetrySend ? 'resend' : 'send'} onClick={handleSend}
+                        disabled={Boolean(action) || isLoadingReplyThreads}
+                        label={canRetrySend ? 'Gmail로 재발송'
+                          : action === 'send' ? '발송 요청 중…'
+                          : replyThreadId ? 'Gmail로 답장' : 'Gmail로 발송'} />
+                    </>
+                  )}
+                  {canEdit && (
+                    <>
+                      <DraftActionIcon action="save" onClick={() => handleDraftSubmit()}
+                        disabled={Boolean(action)}
+                        label={action === 'save' ? '저장 중…' : '초안 저장'} />
+                      <DraftActionIcon action="approve" onClick={() => handleDraftSubmit(true)}
+                        disabled={Boolean(action)}
+                        label={action === 'approve' ? '승인 중…' : '발송 승인'} />
                     </>
                   )}
                 </div>

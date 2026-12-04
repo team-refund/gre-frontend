@@ -33,10 +33,14 @@ export async function getEmailReplyThreads(draftId, page, signal) {
   return data;
 }
 
-export async function sendEmailDraft(draftId, requestKey, replyThreadId) {
+export async function sendEmailDraft(draftId, requestKey, replyThreadId, retryAttemptCount) {
   const { data } = await httpClient(`/api/email-drafts/${draftId}/send`, {
     method: 'POST',
-    data: { requestKey, ...(replyThreadId ? { replyThreadId } : {}) },
+    data: {
+      requestKey,
+      ...(replyThreadId ? { replyThreadId } : {}),
+      ...(Number.isInteger(retryAttemptCount) ? { retryAttemptCount } : {}),
+    },
   });
   return data;
 }
