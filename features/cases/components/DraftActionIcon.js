@@ -43,7 +43,7 @@ export default function DraftActionIcon({ action, label, href, disabled, onClick
   }
 
   return (
-    <button type={onClick ? 'button' : 'submit'} value={action} className={className}
+    <button type="button" value={action} className={className}
       aria-label={label} disabled={disabled} onClick={onClick}>
       {content}
     </button>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
@@ -32,6 +32,7 @@ const SEND_STATUS = {
 
 export default function EmailDraftEditor({ draftId }) {
   const router = useRouter();
+  const draftFieldsRef = useRef(null);
   const [draft, setDraft] = useState(null);
   const [attempt, setAttempt] = useState(null);
   const [action, setAction] = useState('');
@@ -124,12 +125,11 @@ export default function EmailDraftEditor({ draftId }) {
         || event.nativeEvent.keyCode === 229) return;
     event.preventDefault();
     if (!event.repeat && canRevise && !action && instructions.trim()) {
-      event.currentTarget.form.requestSubmit();
+      handleRevisionSubmit();
     }
   }
 
-  async function handleRevisionSubmit(event) {
-    event.preventDefault();
+  async function handleRevisionSubmit() {
     const message = instructions.trim();
     if (!canRevise || action || !message) return;
 
@@ -179,11 +179,14 @@ export default function EmailDraftEditor({ draftId }) {
     setNotice('AI 수정 전 내용으로 되돌렸어요.');
   }
 
-  async function handleDraftSubmit(event) {
-    event.preventDefault();
+  async function handleDraftSubmit(shouldApprove = false) {
     if (!canEdit || action) return;
-
-    const shouldApprove = event.nativeEvent.submitter?.value === 'approve';
+    const fields = [...draftFieldsRef.current.querySelectorAll('input, textarea')];
+    const invalidField = fields.find((field) => !field.checkValidity());
+    if (invalidField) {
+      invalidField.reportValidity();
+      return;
+    }
     setAction(shouldApprove ? 'approve' : 'save');
     setError('');
     setNotice('');
@@ -352,8 +355,8 @@ export default function EmailDraftEditor({ draftId }) {
           </p>
           {draft && (
             <>
-              <form className="mt-4 grid gap-4" onSubmit={handleDraftSubmit}>
-                <fieldset disabled={!canEdit || Boolean(action)} className="grid min-w-0 gap-4">
+              <div className="mt-4 grid gap-4">
+                <fieldset ref={draftFieldsRef} disabled={!canEdit || Boolean(action)} className="grid min-w-0 gap-4">
                   <label className="gre-label">
                     받는 사람
                     <input className="gre-field border-gre-accent/30 focus:border-gre-accent" name="to" type="email" required maxLength={255}
@@ -446,16 +449,18 @@ export default function EmailDraftEditor({ draftId }) {
                       </>
                     ) : (
                       <>
-                        <DraftActionIcon action="save" disabled={Boolean(action)}
+                        <DraftActionIcon action="save" onClick={() => handleDraftSubmit()}
+                          disabled={Boolean(action)}
                           label={action === 'save' ? '저장 중…' : '초안 저장'} />
-                        <DraftActionIcon action="approve" disabled={Boolean(action)}
+                        <DraftActionIcon action="approve" onClick={() => handleDraftSubmit(true)}
+                          disabled={Boolean(action)}
                           label={action === 'approve' ? '승인 중…' : '발송 승인'} />
                       </>
                     )}
                     </>
                   )}
                 </div>
-              </form>
+              </div>
               {(isSendUnconfirmed || ['SENDING', 'UNKNOWN'].includes(attempt?.status)) && (
                 <div className="mt-4 flex justify-end">
                   <button type="button" className="gre-button" disabled={Boolean(action)}
@@ -532,7 +537,7 @@ export default function EmailDraftEditor({ draftId }) {
             </EmailDraftCard>
             {canEdit && (
               <EmailDraftCard title="AI와 이메일 다듬기">
-                <form onSubmit={handleRevisionSubmit}>
+                <div>
                   <label className="gre-label">수정할 내용을 입력하세요.
                     <textarea className="gre-field min-h-24 border-gre-accent/30 focus:border-gre-accent"
                       value={instructions} onChange={(event) => setInstructions(event.target.value)}
@@ -547,12 +552,12 @@ export default function EmailDraftEditor({ draftId }) {
                         AI 수정 되돌리기
                       </button>
                     )}
-                    <DraftActionIcon action="revise"
+                    <DraftActionIcon action="revise" onClick={handleRevisionSubmit}
                       disabled={Boolean(action) || !canRevise || !instructions.trim()}
                       label={action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기'} />
                   </div>
                   {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
-                </form>
+                </div>
                 {assistantMessage && (
                   <div className="mt-3 rounded-xl border border-gre-accent/30 bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
                     <p className="mb-2 text-xs font-semibold text-gre-accent">이메일 작성 도우미</p>
