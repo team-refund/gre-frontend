@@ -15,7 +15,7 @@ export default function CaseDetailActivity({
 }) {
   const caseSummary = latestRun?.caseSummary;
   const canRetry = !runErrorMessage && !['RESOLVED', 'CLOSED'].includes(status)
-    && (latestRun?.status === 'COMPLETED'
+    && (['PENDING', 'PROCESSING', 'COMPLETED'].includes(latestRun?.status)
       || (latestRun?.status === 'FAILED' && latestRun.retryable));
 
   return (
@@ -27,26 +27,12 @@ export default function CaseDetailActivity({
         </header>
         <section aria-live="polite" className="space-y-3 leading-8">
           {runErrorMessage ? <p role="alert">{runErrorMessage}</p> : latestRun ? (
-            <>
             <CaseRunEvents
               key={latestRun.id}
               runId={latestRun.id}
               initialStatus={latestRun.status}
               initialSteps={latestRun.steps}
             />
-            {latestRun.status === 'COMPLETED' && (
-            caseSummary ? (
-              <div className="py-2">
-                <h4 className="mb-1 font-semibold">사건 요약</h4>
-                <CaseSummaryText
-                  caseId={caseId}
-                  summary={caseSummary}
-                  sources={latestRun.caseSummarySources}
-                />
-              </div>
-            ) : <p className="text-gre-muted">저장된 사건 요약이 없어요.</p>
-            )}
-            </>
           ) : (
             <p className="text-gre-muted">아직 지휘자 실행 기록이 없어요.</p>
           )}
@@ -62,6 +48,16 @@ export default function CaseDetailActivity({
             {interactions?.data?.items.length === 0 && (
               <p className="mt-3 text-sm text-gre-muted">답변을 기다리는 질문이 없어요.</p>
             )}
+          </section>
+        )}
+        {!runErrorMessage && latestRun?.status === 'COMPLETED' && (
+          <section className="mt-5 border-t border-gre-border pt-4">
+            <h3 className="mb-1 font-semibold">사건 요약</h3>
+            {caseSummary ? (
+              <CaseSummaryText
+                summary={caseSummary}
+              />
+            ) : <p className="text-gre-muted">저장된 사건 요약이 없어요.</p>}
           </section>
         )}
       </ConceptCard>
