@@ -49,11 +49,14 @@ export default function EmailDraftEditor({ draftId }) {
   const [replyThreads, setReplyThreads] = useState(null);
   const [replyThreadsError, setReplyThreadsError] = useState('');
   const canSend = draft?.status === 'FINALIZED' && !attempt && !isSendUnconfirmed;
+  const canRetrySend = draft?.status === 'FINALIZED'
+    && attempt?.status === 'FAILED' && attempt.attemptCount > 0 && !isSendUnconfirmed;
+  const canChooseReply = canSend || canRetrySend;
   const replyThreadId = selectedReplyThread?.threadId;
   const isLoadingReplyThreads = replyThreads === null && !replyThreadsError;
 
   useEffect(() => {
-    if (!canSend) return;
+    if (!canChooseReply) return;
     const controller = new AbortController();
     getEmailReplyThreads(draftId, replyPage, controller.signal)
       .then((threads) => {
@@ -66,7 +69,7 @@ export default function EmailDraftEditor({ draftId }) {
         }
       });
     return () => controller.abort();
-  }, [canSend, draftId, replyPage]);
+  }, [canChooseReply, draftId, replyPage]);
 
   function changeReplyPage(page) {
     setReplyThreads(null);
@@ -249,11 +252,16 @@ export default function EmailDraftEditor({ draftId }) {
   }
 
   async function handleSend() {
-    if (!canSend || action || isLoadingReplyThreads) return;
+    if (!canChooseReply || action || isLoadingReplyThreads) return;
     setAction('send');
     setError('');
     try {
-      const result = await sendEmailDraft(draftId, window.crypto.randomUUID(), replyThreadId);
+      const result = await sendEmailDraft(
+        draftId,
+        window.crypto.randomUUID(),
+        replyThreadId,
+        canRetrySend ? attempt.attemptCount : undefined,
+      );
       setAttempt(result);
       if (result.status === 'SENT') {
         setDraft((current) => ({ ...current, status: 'SENT' }));
@@ -324,8 +332,8 @@ export default function EmailDraftEditor({ draftId }) {
   }
 
   const stageMessage = ACTION_STAGE[action]
-    || SEND_STATUS[attempt?.status]
     || (isSendUnconfirmed ? '발송 상태 확인 필요' : '')
+    || SEND_STATUS[attempt?.status]
     || (hasUnsavedChanges
       ? notice ? `${notice} · 저장 안 됨` : '저장 안 됨'
       : notice)
@@ -373,7 +381,7 @@ export default function EmailDraftEditor({ draftId }) {
                       value={draft.body ?? ''} onChange={handleChange} />
                   </label>
                 </fieldset>
-                {canSend && (
+                {canChooseReply && (
                   <div>
                     <details className="border-t border-gre-border pt-3 text-sm">
                       <summary className="cursor-pointer py-1 text-sm text-gre-muted hover:text-gre-text">
@@ -435,6 +443,12 @@ export default function EmailDraftEditor({ draftId }) {
                     <Link href="/me" className="mr-auto text-sm text-gre-muted underline underline-offset-4">
                       Gmail 연결 관리
                     </Link>
+                  {canRetrySend && (
+                    <button type="button" className="gre-button" onClick={handleSend}
+                      disabled={Boolean(action) || isLoadingReplyThreads}>
+                      {action === 'send' ? '발송 요청 중…' : '발송 재시도'}
+                    </button>
+                  )}
                   {(canEdit || canSend) && (
                     <>
                     {canSend ? (
