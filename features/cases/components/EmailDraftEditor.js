@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { ConceptCard, ConceptLink } from '@/components/ui/ConceptLayout';
+import { ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { gmailErrorMessage } from '@/features/gmail/api/gmailApi';
+import DraftActionIcon from './DraftActionIcon';
+import EmailDraftCard from './EmailDraftCard';
 import { formatTimelineDate } from '../caseTimelineEntries';
 
 import {
@@ -29,6 +32,7 @@ const SEND_STATUS = {
 
 export default function EmailDraftEditor({ draftId }) {
   const router = useRouter();
+  const draftFieldsRef = useRef(null);
   const [draft, setDraft] = useState(null);
   const [attempt, setAttempt] = useState(null);
   const [action, setAction] = useState('');
@@ -36,8 +40,9 @@ export default function EmailDraftEditor({ draftId }) {
   const [notice, setNotice] = useState('');
   const [instructions, setInstructions] = useState('');
   const [assistantMessage, setAssistantMessage] = useState('');
+  const [previousAiContent, setPreviousAiContent] = useState(null);
   const [selectedEvidenceId, setSelectedEvidenceId] = useState('');
-  const [savedAttachmentIds, setSavedAttachmentIds] = useState([]);
+  const [savedDraft, setSavedDraft] = useState(null);
   const [isSendUnconfirmed, setIsSendUnconfirmed] = useState(false);
   const [selectedReplyThread, setSelectedReplyThread] = useState(null);
   const [replyPage, setReplyPage] = useState(0);
@@ -77,7 +82,7 @@ export default function EmailDraftEditor({ draftId }) {
     ]).then(([details, attempts]) => {
       if (controller.signal.aborted) return;
       setDraft(details);
-      setSavedAttachmentIds(details.attachmentEvidenceIds ?? []);
+      setSavedDraft(details);
       setAttempt(attempts[0] ?? null);
     }).catch((failure) => {
       if (!controller.signal.aborted) {
@@ -89,6 +94,7 @@ export default function EmailDraftEditor({ draftId }) {
 
   function handleChange(event) {
     const { name, value } = event.target;
+    if (name === 'subject' || name === 'body') setPreviousAiContent(null);
     setNotice('');
     setDraft((current) => ({ ...current, [name]: value }));
   }
@@ -119,12 +125,11 @@ export default function EmailDraftEditor({ draftId }) {
         || event.nativeEvent.keyCode === 229) return;
     event.preventDefault();
     if (!event.repeat && canRevise && !action && instructions.trim()) {
-      event.currentTarget.form.requestSubmit();
+      handleRevisionSubmit();
     }
   }
 
-  async function handleRevisionSubmit(event) {
-    event.preventDefault();
+  async function handleRevisionSubmit() {
     const message = instructions.trim();
     if (!canRevise || action || !message) return;
 
@@ -150,9 +155,10 @@ export default function EmailDraftEditor({ draftId }) {
         setNotice('수정 지시 확인 필요');
         setAssistantMessage(result.summary || '어떤 부분을 수정할지 다시 알려 주세요.');
       } else if (result.subject !== draft.subject || result.body !== draft.body) {
+        setPreviousAiContent({ subject: draft.subject, body: draft.body });
         setDraft((current) => ({ ...current, subject: result.subject, body: result.body }));
         setNotice('AI 수정 완료');
-        setAssistantMessage(result.summary || 'AI 수정안을 오른쪽 초안에 반영했어요.');
+        setAssistantMessage(result.summary || 'AI 수정안을 이메일 초안에 반영했어요.');
       } else {
         setNotice('변경 없음');
         setAssistantMessage('제목과 본문에 반영할 변경이 없어요.');
@@ -164,11 +170,23 @@ export default function EmailDraftEditor({ draftId }) {
     }
   }
 
-  async function handleDraftSubmit(event) {
-    event.preventDefault();
-    if (!canEdit || action) return;
+  function handleUndoAiRevision() {
+    if (!canEdit || action || !previousAiContent) return;
+    setDraft((current) => ({ ...current, ...previousAiContent }));
+    setPreviousAiContent(null);
+    setAssistantMessage('');
+    setError('');
+    setNotice('AI 수정 전 내용으로 되돌렸어요.');
+  }
 
-    const shouldApprove = event.nativeEvent.submitter?.value === 'approve';
+  async function handleDraftSubmit(shouldApprove = false) {
+    if (!canEdit || action) return;
+    const fields = [...draftFieldsRef.current.querySelectorAll('input, textarea')];
+    const invalidField = fields.find((field) => !field.checkValidity());
+    if (invalidField) {
+      invalidField.reportValidity();
+      return;
+    }
     setAction(shouldApprove ? 'approve' : 'save');
     setError('');
     setNotice('');
@@ -186,14 +204,23 @@ export default function EmailDraftEditor({ draftId }) {
         setSelectedReplyThread(null);
         setReplyPage(0);
         setDraft((current) => ({ ...current, ...content, status: approved.status }));
-        setSavedAttachmentIds(content.attachmentEvidenceIds);
+        setSavedDraft(content);
         router.refresh();
       } else {
-        const saved = await updateEmailDraft(draftId, content);
+        await updateEmailDraft(draftId, content);
+        const saved = await getEmailDraft(draftId);
+        const savedAttachmentIds = saved.attachmentEvidenceIds ?? [];
+        const matchesContent = ['to', 'subject', 'body'].every(
+          (field) => saved[field] === content[field],
+        );
+        const matchesAttachments = savedAttachmentIds.length === content.attachmentEvidenceIds.length
+          && content.attachmentEvidenceIds.every((id) => savedAttachmentIds.includes(id));
+        if (!matchesContent || !matchesAttachments) {
+          throw new Error('저장한 내용이 서버에 반영되지 않았어요. 현재 내용을 유지했으니 다시 저장해 주세요.');
+        }
         setDraft(saved);
-        setSavedAttachmentIds(saved.attachmentEvidenceIds ?? []);
+        setSavedDraft(saved);
         setNotice('초안 저장 완료');
-        router.refresh();
       }
     } catch (failure) {
       const fallback = shouldApprove ? '이메일 초안을 승인하지 못했어요.' : '초안을 저장하지 못했어요.';
@@ -211,7 +238,7 @@ export default function EmailDraftEditor({ draftId }) {
     try {
       const reopened = await reopenEmailDraft(draftId);
       setDraft(reopened);
-      setSavedAttachmentIds(reopened.attachmentEvidenceIds ?? []);
+      setSavedDraft(reopened);
       setNotice('승인 취소 완료');
       router.refresh();
     } catch (failure) {
@@ -271,12 +298,37 @@ export default function EmailDraftEditor({ draftId }) {
     (id) => evidenceById.get(id) ?? { id, originalFilename: `증빙 #${id}` },
   );
   const addableEvidences = availableEvidences.filter((item) => !attachmentIds.includes(item.id));
+  const savedAttachmentIds = savedDraft?.attachmentEvidenceIds ?? [];
   const hasUnsavedAttachments = attachmentIds.length !== savedAttachmentIds.length
     || attachmentIds.some((id) => !savedAttachmentIds.includes(id));
+  const hasUnsavedChanges = canEdit && savedDraft !== null
+    && (hasUnsavedAttachments || ['to', 'subject', 'body'].some(
+      (field) => (draft[field] ?? '') !== (savedDraft[field] ?? ''),
+    ));
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    function handleBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  function handleCaseNavigation(event) {
+    if (hasUnsavedChanges
+        && !window.confirm('저장하지 않은 변경사항이 있어요. 이동할까요?')) {
+      event.preventDefault();
+    }
+  }
+
   const stageMessage = ACTION_STAGE[action]
     || SEND_STATUS[attempt?.status]
     || (isSendUnconfirmed ? '발송 상태 확인 필요' : '')
-    || notice
+    || (hasUnsavedChanges
+      ? notice ? `${notice} · 저장 안 됨` : '저장 안 됨'
+      : notice)
     || (canEdit ? '초안 준비 완료' : '')
     || (canSend ? '승인 완료' : '')
     || (draft?.status === 'SENT' ? SEND_STATUS.SENT : '')
@@ -284,70 +336,168 @@ export default function EmailDraftEditor({ draftId }) {
   const isStagePending = Boolean(action) || attempt?.status === 'SENDING' || (!draft && !error);
   const stageIcon = isStagePending ? '⏳' : /확인 필요|실패|변경 없음/.test(stageMessage) ? '!' : '✓';
 
+  const caseDetailHref = draft?.caseId != null
+    ? `/cases/detail?id=${encodeURIComponent(draft.caseId)}`
+    : null;
+  const caseNavigation = caseDetailHref
+    ? <Link href={caseDetailHref} className="gre-button" onClick={handleCaseNavigation}>
+      ← 사건 상세
+    </Link>
+    : error && <ConceptLink href="/cases">← 내 사건</ConceptLink>;
+
   return (
-    <div className={canEdit ? "grid items-start gap-6 @4xl:grid-cols-[0.85fr_1.15fr]" : undefined}>
-      {canEdit && (
-        <ConceptCard title="AI와 이메일 다듬기">
-          <form onSubmit={handleRevisionSubmit}>
-            <label className="gre-label">수정할 내용을 입력하세요.
-              <textarea className="gre-field min-h-24"
-                value={instructions} onChange={(event) => setInstructions(event.target.value)}
-                onKeyDown={handleInstructionsKeyDown} maxLength={2000} required
-                disabled={Boolean(action) || !canRevise} />
-            </label>
-            <button type="submit" className="gre-button gre-button-primary mt-3"
-              disabled={Boolean(action) || !canRevise || !instructions.trim()}>
-              {action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기 ↑'}
-            </button>
-            {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
-          </form>
-          {assistantMessage && (
-            <div className="mt-3 rounded-xl bg-gre-selection p-4 text-sm" role="status">
-              <p className="mb-2 text-xs font-semibold text-gre-accent">GRE 작성 AI</p>
-              <p className="whitespace-pre-wrap">{assistantMessage}</p>
-            </div>
+    <ConceptPage title="이메일 초안 작성·발송" action={caseNavigation}>
+      <div className={draft ? 'grid items-start gap-6 @min-[640px]:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]' : undefined}>
+        <EmailDraftCard title="이메일 초안">
+          <p role="status" aria-atomic="true" className="flex items-center gap-2 text-sm text-gre-muted">
+            {stageMessage && <span aria-hidden="true" className="text-gre-accent">{stageIcon}</span>}
+            {stageMessage}
+          </p>
+          {draft && (
+            <>
+              <div className="mt-4 grid gap-4">
+                <fieldset ref={draftFieldsRef} disabled={!canEdit || Boolean(action)} className="grid min-w-0 gap-4">
+                  <label className="gre-label">
+                    받는 사람
+                    <input className="gre-field border-gre-accent/30 focus:border-gre-accent" name="to" type="email" required maxLength={255}
+                      value={draft.to ?? ''} onChange={handleChange} />
+                  </label>
+                  <label className="gre-label">
+                    제목
+                    <input className="gre-field border-gre-accent/30 focus:border-gre-accent" name="subject" required maxLength={255}
+                      value={draft.subject ?? ''} onChange={handleChange} />
+                  </label>
+                  <label className="gre-label">
+                    본문
+                    <textarea className="gre-field border-gre-accent/30 focus:border-gre-accent" name="body" required rows={14} maxLength={20000}
+                      value={draft.body ?? ''} onChange={handleChange} />
+                  </label>
+                </fieldset>
+                {canSend && (
+                  <div>
+                    <details className="border-t border-gre-border pt-3 text-sm">
+                      <summary className="cursor-pointer py-1 text-sm text-gre-muted hover:text-gre-text">
+                        기존 Gmail 대화에 답장
+                      </summary>
+                      <div className="mt-3">
+                        {replyThreads?.items.length > 0 && (
+                          <ul className="divide-y divide-gre-border/70">
+                            {replyThreads.items.map((thread) => (
+                              <li key={thread.threadId}>
+                                <button type="button" disabled={Boolean(action)}
+                                  aria-pressed={replyThreadId === thread.threadId}
+                                  onClick={() => setSelectedReplyThread(
+                                    replyThreadId === thread.threadId ? null : thread,
+                                  )}
+                                  className={`flex w-full items-center gap-3 px-1 py-3
+                                    text-left hover:text-gre-accent focus-visible:outline-2
+                                    focus-visible:outline-gre-accent disabled:opacity-50
+                                    ${replyThreadId === thread.threadId ? 'text-gre-accent' : ''}`}>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block font-medium wrap-anywhere">
+                                      {thread.subject || '제목 없는 대화'}
+                                    </span>
+                                    <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gre-muted">
+                                      <span className="wrap-anywhere">{thread.sender || '발신자 미상'}</span>
+                                      <time dateTime={thread.occurredAt ?? undefined}>
+                                        {formatTimelineDate(thread.occurredAt)}
+                                      </time>
+                                    </span>
+                                  </span>
+                                  <span aria-hidden="true" className="shrink-0 text-gre-accent">
+                                    {replyThreadId === thread.threadId ? '✓ 선택됨' : ''}
+                                  </span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {replyThreads?.items.length === 0 && <p className="text-sm text-gre-muted">표시할 대화가 없어요.</p>}
+                        {(replyPage > 0 || replyThreads?.hasNext) && (
+                          <nav className="mt-2 flex items-center gap-2" aria-label="이메일 대화 페이지">
+                            <button type="button" className="gre-button"
+                              disabled={Boolean(action) || isLoadingReplyThreads || replyPage === 0}
+                              onClick={() => changeReplyPage(replyPage - 1)}>이전</button>
+                            <span aria-current="page" className="text-sm">{replyPage + 1} 페이지</span>
+                            <button type="button" className="gre-button"
+                              disabled={Boolean(action) || isLoadingReplyThreads || !replyThreads?.hasNext}
+                              onClick={() => changeReplyPage(replyPage + 1)}>다음</button>
+                          </nav>
+                        )}
+                        {isLoadingReplyThreads && <p role="status">기존 대화를 불러오는 중이에요.</p>}
+                        {replyThreadsError && <p role="alert">{replyThreadsError}</p>}
+                      </div>
+                    </details>
+
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gre-border pt-3">
+                    <Link href="/me" className="mr-auto text-sm text-gre-muted underline underline-offset-4">
+                      Gmail 연결 관리
+                    </Link>
+                  {(canEdit || canSend) && (
+                    <>
+                    {canSend ? (
+                      <>
+                        <DraftActionIcon action="edit" disabled={Boolean(action)}
+                          onClick={handleReopen}
+                          label={action === 'reopen' ? '승인 취소 중…' : '승인 취소하고 편집'} />
+                        <DraftActionIcon action="send" onClick={handleSend}
+                          disabled={Boolean(action) || isLoadingReplyThreads}
+                          label={action === 'send' ? '발송 요청 중…'
+                            : replyThreadId ? 'Gmail로 답장' : 'Gmail로 발송'} />
+                      </>
+                    ) : (
+                      <>
+                        <DraftActionIcon action="save" onClick={() => handleDraftSubmit()}
+                          disabled={Boolean(action)}
+                          label={action === 'save' ? '저장 중…' : '초안 저장'} />
+                        <DraftActionIcon action="approve" onClick={() => handleDraftSubmit(true)}
+                          disabled={Boolean(action)}
+                          label={action === 'approve' ? '승인 중…' : '발송 승인'} />
+                      </>
+                    )}
+                    </>
+                  )}
+                </div>
+              </div>
+              {(isSendUnconfirmed || ['SENDING', 'UNKNOWN'].includes(attempt?.status)) && (
+                <div className="mt-4 flex justify-end">
+                  <button type="button" className="gre-button" disabled={Boolean(action)}
+                    onClick={handleCheckStatus}>
+                    {action === 'check' ? '확인 중…' : '발송 상태 확인'}
+                  </button>
+                </div>
+              )}
+            </>
           )}
-        </ConceptCard>
-      )}
-      <ConceptCard title="이메일 초안">
-        <p role="status" aria-atomic="true" className="flex items-center gap-2 text-sm text-gre-muted">
-          {stageMessage && <span aria-hidden="true" className="text-gre-accent">{stageIcon}</span>}
-          {stageMessage}
-        </p>
+          {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+          {!draft && <div className="mt-4">
+            <Link href="/me" className="text-sm text-gre-muted underline underline-offset-4">
+              Gmail 연결 관리
+            </Link>
+          </div>}
+        </EmailDraftCard>
         {draft && (
-          <>
-            <form className="mt-4 grid gap-4" onSubmit={handleDraftSubmit}>
-              <fieldset disabled={!canEdit || Boolean(action)} className="grid min-w-0 gap-4">
-                <label className="gre-label">
-                  받는 사람
-                  <input className="gre-field" name="to" type="email" required maxLength={255}
-                    value={draft.to ?? ''} onChange={handleChange} />
-                </label>
-                <label className="gre-label">
-                  제목
-                  <input className="gre-field" name="subject" required maxLength={255}
-                    value={draft.subject ?? ''} onChange={handleChange} />
-                </label>
-                <label className="gre-label">
-                  본문
-                  <textarea className="gre-field" name="body" required rows={10} maxLength={20000}
-                    value={draft.body ?? ''} onChange={handleChange} />
-                </label>
-              </fieldset>
-              <div className="grid gap-2">
-                <p className="text-sm font-medium">첨부파일 ({attachedEvidences.length})</p>
+          <div className="grid min-w-0 gap-6">
+            <EmailDraftCard title={`첨부파일 (${attachedEvidences.length})`}>
+              <div className="grid gap-3">
                 {attachedEvidences.length > 0 ? (
-                  <ul className="grid gap-1.5 text-sm">
+                  <ul className="divide-y divide-gre-border rounded-lg border border-gre-accent/30 text-sm">
                     {attachedEvidences.map((item) => (
                       <li key={item.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-gre-border bg-gre-canvas px-3 py-2">
-                        <a className="min-w-0 truncate underline"
+                        className="flex min-w-0 items-center gap-2 px-3 py-2">
+                        <a className="min-w-0 flex-1 rounded-sm py-1 font-medium wrap-anywhere
+                            hover:text-gre-accent hover:underline focus-visible:outline-2"
                           href={`/api/cases/${encodeURIComponent(draft.caseId)}/evidences/${encodeURIComponent(item.id)}/file`}
                           target="_blank" rel="noreferrer">
                           {item.originalFilename || `증빙 #${item.id}`}
                         </a>
                         {canEdit && (
-                          <button type="button" className="text-xs text-gre-muted hover:text-red-700"
+                          <button type="button" className="shrink-0 rounded px-2 py-1.5 text-xs text-gre-muted
+                              hover:bg-gre-canvas hover:text-red-700 focus-visible:outline-2
+                              disabled:opacity-50"
+                            aria-label={`${item.originalFilename || `증빙 #${item.id}`} 제거`}
                             disabled={Boolean(action)} onClick={() => handleRemoveAttachment(item.id)}>
                             제거
                           </button>
@@ -356,137 +506,69 @@ export default function EmailDraftEditor({ draftId }) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-gre-muted">첨부된 파일이 없어요.</p>
-                )}
-                {canEdit && hasUnsavedAttachments && (
-                  <p role="status" className="text-sm text-gre-muted">
-                    첨부 변경을 반영하려면 초안을 저장하거나 승인해 주세요.
+                  <p className="rounded-lg border border-gre-accent/30 bg-gre-canvas px-3 py-2.5 text-xs text-gre-muted">
+                    {canEdit && availableEvidences.length === 0
+                      ? '첨부할 사건 증빙이 없어요.' : '첨부된 파일이 없어요.'}
                   </p>
                 )}
-                {canEdit && availableEvidences.length === 0 && (
-                  <p className="text-sm text-gre-muted">이 사건에 등록된 증빙이 없어요.</p>
+                {canEdit && hasUnsavedAttachments && (
+                  <p role="status" className="text-xs text-gre-muted">
+                    저장 또는 승인하면 반영돼요.
+                  </p>
                 )}
                 {canEdit && addableEvidences.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <select className="gre-field flex-1" aria-label="추가할 첨부파일 선택"
+                  <div className="flex min-w-0 items-center gap-2">
+                    <select className="gre-field min-w-0 flex-1 truncate border-gre-accent/30 focus:border-gre-accent"
+                      aria-label="추가할 첨부파일 선택"
                       value={selectedEvidenceId} disabled={Boolean(action)}
                       onChange={(event) => setSelectedEvidenceId(event.target.value)}>
-                      <option value="">사건 증빙에서 첨부파일 선택</option>
+                      <option value="">첨부할 증빙 선택</option>
                       {addableEvidences.map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.originalFilename || `증빙 #${item.id}`}
                         </option>
                       ))}
                     </select>
-                    <button type="button" className="gre-button"
-                      disabled={Boolean(action) || !selectedEvidenceId}
-                      onClick={handleAddAttachment}>
-                      첨부 추가
-                    </button>
+                    <DraftActionIcon action="add" label="첨부 추가" onClick={handleAddAttachment}
+                      disabled={Boolean(action) || !selectedEvidenceId} />
                   </div>
                 )}
               </div>
-              {canSend && (
+            </EmailDraftCard>
+            {canEdit && (
+              <EmailDraftCard title="AI와 이메일 다듬기">
                 <div>
-                  <p className="mb-2 text-sm font-medium">보낼 대화 선택</p>
-                  {replyThreads?.items.length > 0 && (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm" aria-label="답장할 이메일 대화">
-                        <thead className="border-b border-gre-border">
-                          <tr>
-                            <th scope="col" className="p-2">제목</th>
-                            <th scope="col" className="p-2">최근 발신자</th>
-                            <th scope="col" className="p-2">최근 메일 시각</th>
-                            <th scope="col" className="p-2">작업</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gre-border">
-                          {replyThreads.items.map((thread) => (
-                            <tr key={thread.threadId}>
-                              <td className="wrap-anywhere p-2">{thread.subject || '제목 없는 대화'}</td>
-                              <td className="wrap-anywhere p-2">{thread.sender || '발신자 미상'}</td>
-                              <td className="whitespace-nowrap p-2">
-                                <time dateTime={thread.occurredAt ?? undefined}>
-                                  {formatTimelineDate(thread.occurredAt)}
-                                </time>
-                              </td>
-                              <td className="p-2">
-                                <button type="button" className="gre-button whitespace-nowrap"
-                                  disabled={Boolean(action)} aria-pressed={replyThreadId === thread.threadId}
-                                  onClick={() => setSelectedReplyThread(thread)}>
-                                  {replyThreadId === thread.threadId ? '선택됨' : '이 대화 선택'}
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                  {replyThreads?.items.length === 0 && <p className="text-sm text-gre-muted">표시할 대화가 없어요.</p>}
-                  {(replyPage > 0 || replyThreads?.hasNext) && (
-                    <nav className="mt-2 flex items-center gap-2" aria-label="이메일 대화 페이지">
-                      <button type="button" className="gre-button"
-                        disabled={Boolean(action) || isLoadingReplyThreads || replyPage === 0}
-                        onClick={() => changeReplyPage(replyPage - 1)}>이전</button>
-                      <span aria-current="page" className="text-sm">{replyPage + 1} 페이지</span>
-                      <button type="button" className="gre-button"
-                        disabled={Boolean(action) || isLoadingReplyThreads || !replyThreads?.hasNext}
-                        onClick={() => changeReplyPage(replyPage + 1)}>다음</button>
-                    </nav>
-                  )}
-                  {selectedReplyThread && (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                      <p role="status">답장할 대화 · {selectedReplyThread.subject || '제목 없는 대화'}</p>
-                      <button type="button" className="gre-button" disabled={Boolean(action)}
-                        onClick={() => setSelectedReplyThread(null)}>새 메일로 보내기</button>
-                    </div>
-                  )}
-                  {isLoadingReplyThreads && <p role="status">기존 대화를 불러오는 중이에요.</p>}
-                  {replyThreadsError && <p role="alert">{replyThreadsError}</p>}
+                  <label className="gre-label">수정할 내용을 입력하세요.
+                    <textarea className="gre-field min-h-24 border-gre-accent/30 focus:border-gre-accent"
+                      value={instructions} onChange={(event) => setInstructions(event.target.value)}
+                      onKeyDown={handleInstructionsKeyDown} maxLength={2000} required
+                      disabled={Boolean(action) || !canRevise} />
+                  </label>
+                  <div className="mt-2 flex items-center justify-end gap-2">
+                    {previousAiContent && (
+                      <button type="button" onClick={handleUndoAiRevision} disabled={Boolean(action)}
+                        className="rounded px-2 py-2 text-xs text-gre-muted hover:text-gre-accent
+                          focus-visible:outline-2 disabled:opacity-50">
+                        AI 수정 되돌리기
+                      </button>
+                    )}
+                    <DraftActionIcon action="revise" onClick={handleRevisionSubmit}
+                      disabled={Boolean(action) || !canRevise || !instructions.trim()}
+                      label={action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기'} />
+                  </div>
+                  {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
                 </div>
-              )}
-              {(canEdit || canSend) && (
-                <div className="flex flex-wrap gap-2">
-                  {canSend ? (
-                    <>
-                      <button type="button" className="gre-button"
-                        disabled={Boolean(action)} onClick={handleReopen}>
-                        {action === 'reopen' ? '승인 취소 중…' : '승인 취소하고 편집'}
-                      </button>
-                      <button type="button" className="gre-button gre-button-primary"
-                        disabled={Boolean(action) || isLoadingReplyThreads} onClick={handleSend}>
-                        {action === 'send' ? '발송 요청 중…' : replyThreadId ? 'Gmail로 답장' : 'Gmail로 발송'}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button type="submit" value="save" className="gre-button"
-                        disabled={Boolean(action)}>
-                        {action === 'save' ? '저장 중…' : '초안 저장'}
-                      </button>
-                      <button type="submit" value="approve" className="gre-button gre-button-primary"
-                        disabled={Boolean(action)}>
-                        {action === 'approve' ? '승인 중…' : '초안 승인'}
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-            </form>
-            {(isSendUnconfirmed || ['SENDING', 'UNKNOWN'].includes(attempt?.status)) && (
-              <button type="button" className="gre-button mt-3" disabled={Boolean(action)}
-                onClick={handleCheckStatus}>
-                {action === 'check' ? '확인 중…' : '발송 상태 확인'}
-              </button>
+                {assistantMessage && (
+                  <div className="mt-3 rounded-xl border border-gre-accent/30 bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
+                    <p className="mb-2 text-xs font-semibold text-gre-accent">이메일 작성 도우미</p>
+                    <p className="whitespace-pre-wrap">{assistantMessage}</p>
+                  </div>
+                )}
+              </EmailDraftCard>
             )}
-          </>
+          </div>
         )}
-        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-        <div className="mt-4">
-          <ConceptLink href="/me">Gmail 연결 관리</ConceptLink>
-        </div>
-      </ConceptCard>
-    </div>
+      </div>
+    </ConceptPage>
   );
 }
