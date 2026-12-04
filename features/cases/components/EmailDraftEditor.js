@@ -372,44 +372,42 @@ export default function EmailDraftEditor({ draftId }) {
                 </fieldset>
                 {canSend && (
                   <div>
-                    <details className="text-sm">
-                      <summary className="cursor-pointer py-2 text-gre-muted">
+                    <details className="border-t border-gre-border pt-3 text-sm">
+                      <summary className="cursor-pointer py-1 text-sm text-gre-muted hover:text-gre-text">
                         기존 Gmail 대화에 답장
                       </summary>
-                      <div className="mt-2">
+                      <div className="mt-3">
                         {replyThreads?.items.length > 0 && (
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm" aria-label="답장할 이메일 대화">
-                              <thead className="border-b border-gre-border">
-                                <tr>
-                                  <th scope="col" className="p-2">제목</th>
-                                  <th scope="col" className="p-2">최근 발신자</th>
-                                  <th scope="col" className="p-2">최근 메일 시각</th>
-                                  <th scope="col" className="p-2">작업</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-gre-border">
-                                {replyThreads.items.map((thread) => (
-                                  <tr key={thread.threadId}>
-                                    <td className="wrap-anywhere p-2">{thread.subject || '제목 없는 대화'}</td>
-                                    <td className="wrap-anywhere p-2">{thread.sender || '발신자 미상'}</td>
-                                    <td className="whitespace-nowrap p-2">
+                          <ul className="divide-y divide-gre-border/70">
+                            {replyThreads.items.map((thread) => (
+                              <li key={thread.threadId}>
+                                <button type="button" disabled={Boolean(action)}
+                                  aria-pressed={replyThreadId === thread.threadId}
+                                  onClick={() => setSelectedReplyThread(
+                                    replyThreadId === thread.threadId ? null : thread,
+                                  )}
+                                  className={`flex w-full items-center gap-3 px-1 py-3
+                                    text-left hover:text-gre-accent focus-visible:outline-2
+                                    focus-visible:outline-gre-accent disabled:opacity-50
+                                    ${replyThreadId === thread.threadId ? 'text-gre-accent' : ''}`}>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block font-medium wrap-anywhere">
+                                      {thread.subject || '제목 없는 대화'}
+                                    </span>
+                                    <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gre-muted">
+                                      <span className="wrap-anywhere">{thread.sender || '발신자 미상'}</span>
                                       <time dateTime={thread.occurredAt ?? undefined}>
                                         {formatTimelineDate(thread.occurredAt)}
                                       </time>
-                                    </td>
-                                    <td className="p-2">
-                                      <button type="button" className="gre-button whitespace-nowrap"
-                                        disabled={Boolean(action)} aria-pressed={replyThreadId === thread.threadId}
-                                        onClick={() => setSelectedReplyThread(thread)}>
-                                        {replyThreadId === thread.threadId ? '선택됨' : '이 대화 선택'}
-                                      </button>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
+                                    </span>
+                                  </span>
+                                  <span aria-hidden="true" className="shrink-0 text-gre-accent">
+                                    {replyThreadId === thread.threadId ? '✓ 선택됨' : ''}
+                                  </span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
                         )}
                         {replyThreads?.items.length === 0 && <p className="text-sm text-gre-muted">표시할 대화가 없어요.</p>}
                         {(replyPage > 0 || replyThreads?.hasNext) && (
@@ -427,13 +425,7 @@ export default function EmailDraftEditor({ draftId }) {
                         {replyThreadsError && <p role="alert">{replyThreadsError}</p>}
                       </div>
                     </details>
-                    {selectedReplyThread && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                        <p role="status">답장할 대화 · {selectedReplyThread.subject || '제목 없는 대화'}</p>
-                        <button type="button" className="gre-button" disabled={Boolean(action)}
-                          onClick={() => setSelectedReplyThread(null)}>새 메일로 보내기</button>
-                      </div>
-                    )}
+
                   </div>
                 )}
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gre-border pt-3">
