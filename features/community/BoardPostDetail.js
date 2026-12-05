@@ -10,7 +10,7 @@ import { ConceptBadge, ConceptCard, ConceptPage } from '@/components/ui/ConceptL
 import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser } from './api/posts';
 import { BOARDS } from './boards';
 import BoardPostForm from './BoardPostForm';
-import { getRelatedPosts } from './api/posts';
+import { getRelatedPosts, getPostLikes, updatePostLike } from './api/posts';
 import UpdatedTime, { formatCommunityDate } from './UpdatedTime';
 
 // 삭제 버튼이 있던 자리에서 확인하며, 처리 중에는 중복 요청을 막습니다.
@@ -67,7 +67,8 @@ const QUESTION_STATUS_LABELS = {
   RESOLVED: '답변완료',
 };
 
-export default function BoardPostDetail({ slug, postId }) {
+export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType = 'content', keyword = '' }) {
+  const listQuery = new URLSearchParams({ pageNo: String(pageNo), searchType, keyword }).toString();
   const panelTransitionRef = useRef(null);
   const commentsAreaRef = useRef(null);
   const composerSlotRef = useRef(null);
@@ -232,6 +233,39 @@ export default function BoardPostDetail({ slug, postId }) {
   const [editedContent, setEditedContent] = useState('');
   const board = BOARDS.find((item) => item.slug === slug);
   const [post, setPost] = useState(null);
+  const [likes, setLikes] = useState(null);
+  const [likeError, setLikeError] = useState('');
+  const [isUpdatingLike, setIsUpdatingLike] = useState(false);
+  const likeRequestRef = useRef(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    getPostLikes(BOARD_TYPES[slug], postId, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setLikes(data);
+          setLikeError('');
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLikeError('좋아요 정보를 불러오지 못했습니다.');
+      });
+    return () => controller.abort();
+  }, [slug, postId]);
+
+  async function handlePostLike() {
+    if (!likes || likeRequestRef.current) return;
+    likeRequestRef.current = true;
+    setIsUpdatingLike(true);
+    setLikeError('');
+    try {
+      setLikes(await updatePostLike(BOARD_TYPES[slug], postId, likes.likedByMe));
+    } catch {
+      setLikeError('좋아요를 변경하지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      likeRequestRef.current = false;
+      setIsUpdatingLike(false);
+    }
+  }
   const [isEditingPost, setIsEditingPost] = useState(false);
   const [relatedPosts, setRelatedPosts] = useState(null);
   const [relatedError, setRelatedError] = useState('');
@@ -363,7 +397,7 @@ export default function BoardPostDetail({ slug, postId }) {
   async function handleDeletePost() {
     try {
       await deletePost(BOARD_TYPES[slug], postId);
-      router.push(`/community/${slug}`);
+      router.push(`/community/${slug}?${listQuery}`);
       return true;
     } catch {
       setSubmitMessage('게시글을 삭제하지 못했습니다. 작성 권한을 확인해 주세요.');
@@ -425,7 +459,7 @@ export default function BoardPostDetail({ slug, postId }) {
 
   return (
     <ConceptPage community compact contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title}
-      navigation={<Link href={`/community/${slug}`}
+      navigation={<Link href={`/community/${slug}?${listQuery}`}
         className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 목록으로</Link>}>
       <div className={isEditingPost ? '' : COMMUNITY_DETAIL_GRID}>
       <div className="min-w-0">
@@ -485,6 +519,27 @@ export default function BoardPostDetail({ slug, postId }) {
               </dl>
           )}
           <p className="mt-4 min-h-16 whitespace-pre-wrap wrap-anywhere text-sm leading-7 text-slate-700">{post.content}</p>
+          <div className="mt-5 flex items-center justify-center">
+            <button type="button" onClick={handlePostLike}
+              disabled={!likes || isUpdatingLike} aria-pressed={likes?.likedByMe ?? false}
+              title={likes?.likedByMe ? '좋아요 취소' : '좋아요 누르기'}
+              className={`group inline-flex h-9 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gre-accent disabled:opacity-50 ${likes?.likedByMe
+                ? 'border-gre-accent/20 bg-gre-accent/10 text-gre-accent'
+                : 'border-gre-border bg-white text-gre-muted hover:border-gre-accent/30 hover:text-gre-accent'}`}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"
+                className="size-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-active:scale-125"
+                fill={likes?.likedByMe ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7">
+                <path strokeLinecap="round" strokeLinejoin="round"
+                  d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+              </svg>
+              좋아요
+              <span aria-live="polite"
+                className="ml-1 min-w-6 border-l border-current/20 pl-3 text-center tabular-nums">
+                {likes ? likes.likeCount : '…'}
+              </span>
+            </button>
+          </div>
+          {likeError && <p role="alert" className="mt-2 text-center text-xs text-red-600">{likeError}</p>}
         </ConceptCard>
       ) : <p role="status">{message}</p>}
       <div className={isEditingPost ? '@4xl:w-[calc(100%-320px-1.5rem)]' : ''}>
@@ -670,31 +725,33 @@ export default function BoardPostDetail({ slug, postId }) {
       </div>
       <div ref={relatedAnchorRef} className={isEditingPost ? 'hidden' : 'min-w-0'}>
       <aside ref={relatedPanelRef}
-        className="community-panel-transition min-w-0 rounded-2xl shadow-[0_8px_30px_rgb(41_63_135/7%)] @4xl:fixed @4xl:w-[320px] @4xl:top-[var(--related-panel-top,16px)]
+        className="community-panel-transition min-w-0 rounded-2xl shadow-[0_8px_24px_rgba(30,50,100,0.06)] @4xl:fixed @4xl:w-[320px] @4xl:top-[var(--related-panel-top,16px)]
           @4xl:max-h-[calc(100dvh-2rem)] @4xl:overflow-y-auto
           @4xl:motion-safe:translate-y-[var(--related-drift,0px)]"
         aria-label="같은 게시판의 다른 글">
         <section className="overflow-hidden rounded-2xl border border-gre-border bg-white">
-          <header className="flex h-[69px] shrink-0 items-center border-b border-gre-border bg-linear-to-br from-gre-selection to-white px-5 py-4">
-            <h2 className="text-base font-bold tracking-tight">
+          <header className="flex shrink-0 items-center border-b border-gre-border bg-gre-selection/40 px-4 py-3">
+            <h2 className="text-base font-semibold">
               {slug === 'question-posts' ? '같은 분류의 질문' : slug === 'dispute-posts' ? '같은 피해 유형의 사례' : '다른 게시글'}
             </h2>
           </header>
-          <div className="p-4">
+          <div className="px-4 py-3">
           {relatedError ? <p role="status" className="text-sm text-gre-muted">{relatedError}</p>
             : relatedPosts === null ? <p role="status" className="text-sm text-gre-muted">불러오는 중…</p>
               : relatedPosts.length === 0 ? <p className="text-sm text-gre-muted">아직 다른 글이 없습니다.</p>
                 : <ul className="divide-y divide-gre-border">
                   {relatedPosts.map((item) => (
-                    <li key={item.postId} className="py-2.5 first:pt-0 last:pb-0">
-                      <Link className="line-clamp-2 rounded-lg px-2 py-1 text-sm font-medium leading-6
+                    <li key={item.postId}>
+                      <Link className="block rounded-lg px-1 py-2.5 transition-colors
                         hover:bg-gre-selection hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent"
-                        href={`/community/${slug}/detail?postId=${item.postId}`}>{item.title}</Link>
+                        href={`/community/${slug}/detail?postId=${item.postId}&${listQuery}`}>
+                      <h3 className="line-clamp-2 text-sm font-medium leading-5">{item.title}</h3>
                       {(item.questionStatus || item.resolutionStatus) && (
-                        <p className="mt-1 px-2 text-xs text-gre-muted">
+                        <p className="mt-0.5 text-xs text-gre-muted">
                           {QUESTION_STATUS_LABELS[item.questionStatus] || RESOLUTION_LABELS[item.resolutionStatus]}
                         </p>
                       )}
+                      </Link>
                     </li>
                   ))}
                 </ul>}

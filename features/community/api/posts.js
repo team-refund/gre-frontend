@@ -1,5 +1,24 @@
 import { httpClient } from '@/lib/api/httpClient';
 
+export async function getPopularPosts(boardType, sort, signal) {
+  const { data } = await httpClient(`/api/community/${boardType}/posts/popular`, {
+    params: { sort }, signal,
+  });
+  return data;
+}
+
+export async function getPostLikes(boardType, postId, signal) {
+  const { data } = await httpClient(`/api/community/${boardType}/posts/${postId}/likes`, { signal });
+  return data;
+}
+
+export async function updatePostLike(boardType, postId, likedByMe) {
+  const { data } = await httpClient(`/api/community/${boardType}/posts/${postId}/likes`, {
+    method: likedByMe ? 'DELETE' : 'POST',
+  });
+  return data;
+}
+
 export async function getRelatedPosts(boardType, postId, signal) {
   const { data } = await httpClient(`/api/community/${boardType}/posts/${postId}/related`, { signal });
   return data;
@@ -91,10 +110,10 @@ export async function getPost(boardType, postId) {
   return response.data;
 }
 
-export async function listPosts(boardType, pageNo = 1) {
+export async function listPosts(boardType, pageNo = 1, searchType = 'content', keyword = '') {
   const response = await httpClient(
     `/api/community/${encodeURIComponent(boardType)}/posts`,
-    { method: 'GET', params: { pageNo } },
+    { method: 'GET', params: { pageNo, searchType, keyword } },
   );
   return response.data;
 }
