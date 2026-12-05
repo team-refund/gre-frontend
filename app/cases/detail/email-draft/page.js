@@ -2,14 +2,13 @@ import { ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import EmailDraftEditor from '@/features/cases/components/EmailDraftEditor';
 
 export default async function EmailDraftPage({ searchParams }) {
-  const { draftId } = await searchParams;
+  const { draftId, simulateSend } = await searchParams;
 
   if (typeof draftId === 'string' && /^[1-9]\d{0,18}$/.test(draftId)) {
+    const simulateSendFailure = process.env.NODE_ENV === 'development' && simulateSend === 'failed';
     return (
-      <ConceptPage title="이메일 초안 작성·발송"
-        action={<ConceptLink href="/cases">← 내 사건</ConceptLink>}>
-        <EmailDraftEditor key={draftId} draftId={draftId} />
-      </ConceptPage>
+      <EmailDraftEditor key={`${draftId}:${simulateSendFailure}`} draftId={draftId}
+        simulateSendFailure={simulateSendFailure} />
     );
   }
 
