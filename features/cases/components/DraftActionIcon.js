@@ -1,9 +1,11 @@
 import Link from 'next/link';
+import './draft-action-icon.css';
 
 const ACTION_PATHS = {
   save: 'M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v5h9V3M7 21v-8h10v8',
   edit: 'm15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z',
   send: 'm22 2-7 20-4-9-9-4L22 2ZM22 2 11 13',
+  resend: 'M3 4v6h6M3 10a9 9 0 1 1 1.8 7.5',
   add: 'M12 5v14M5 12h14',
   cancel: 'm6 6 12 12M18 6 6 18',
   revise: 'M12 19V5m-6 6 6-6 6 6',
@@ -11,9 +13,10 @@ const ACTION_PATHS = {
 
 export default function DraftActionIcon({ action, label, href, disabled, onClick }) {
   const isApproval = action === 'approve';
-  const className = `group relative inline-grid size-9 shrink-0 place-items-center rounded-lg
+  const isPrimary = ['approve', 'send', 'resend', 'revise'].includes(action);
+  const className = `gre-email-draft-action group relative inline-grid size-9 shrink-0 place-items-center rounded-lg
     focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gre-accent
-    disabled:opacity-50 ${(isApproval || action === 'send' || action === 'revise')
+    disabled:opacity-50 ${isPrimary
       ? 'bg-gre-selection text-gre-accent hover:bg-gre-accent hover:text-white'
       : 'text-gre-muted hover:bg-gre-canvas hover:text-gre-text'}`;
   const content = (
@@ -39,11 +42,11 @@ export default function DraftActionIcon({ action, label, href, disabled, onClick
   );
 
   if (href) {
-    return <Link href={href} className={className} aria-label={label}>{content}</Link>;
+    return <Link href={href} data-action={action} className={className} aria-label={label}>{content}</Link>;
   }
 
   return (
-    <button type="button" value={action} className={className}
+    <button type="button" value={action} data-action={action} className={className}
       aria-label={label} disabled={disabled} onClick={onClick}>
       {content}
     </button>

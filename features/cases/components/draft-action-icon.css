@@ -1,0 +1,74 @@
+@media (prefers-reduced-motion: no-preference) {
+  .gre-email-draft-action:not(:disabled):is(:hover, :focus-visible) > svg {
+    animation-duration: 360ms;
+    animation-timing-function: ease-out;
+  }
+
+  .gre-email-draft-action[data-action='send']:not(:disabled):is(:hover, :focus-visible) > svg {
+    animation-name: gre-email-draft-fly;
+    animation-duration: 460ms;
+  }
+
+  .gre-email-draft-action[data-action='resend']:not(:disabled):is(:hover, :focus-visible) > svg {
+    animation-name: gre-email-draft-turn;
+    animation-duration: 460ms;
+  }
+
+  .gre-email-draft-action[data-action='save']:not(:disabled):is(:hover, :focus-visible) > svg {
+    animation-name: gre-email-draft-settle;
+  }
+
+  .gre-email-draft-action[data-action='edit']:not(:disabled):is(:hover, :focus-visible) > svg {
+    animation-name: gre-email-draft-write;
+  }
+
+  .gre-email-draft-action:is([data-action='approve'], [data-action='add']):not(:disabled):is(:hover, :focus-visible) > svg {
+    animation-name: gre-email-draft-accent;
+  }
+
+  .gre-email-draft-action[data-action='revise']:not(:disabled):is(:hover, :focus-visible) > svg {
+    animation-name: gre-email-draft-lift;
+  }
+}
+
+@keyframes gre-email-draft-fly {
+  0%, 100% { transform: translate(0, 0); opacity: 1; }
+  45% { transform: translate(12px, -12px); opacity: 0; }
+  46% { transform: translate(-7px, 7px); opacity: 0; }
+}
+
+@keyframes gre-email-draft-turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes gre-email-draft-settle {
+  40% { transform: translateY(2px) scaleY(0.9); }
+  72% { transform: translateY(-1px); }
+}
+
+@keyframes gre-email-draft-write {
+  45% { transform: translate(-2px, 2px) rotate(-12deg); }
+  72% { transform: translate(1px, -1px) rotate(4deg); }
+}
+
+@keyframes gre-email-draft-accent {
+  42% { transform: scale(1.15); }
+  72% { transform: scale(0.97); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gre-email-draft-failure-icon {
+    animation: gre-email-draft-warning 360ms ease-out;
+  }
+}
+
+@keyframes gre-email-draft-warning {
+  25% { transform: translateX(-2px) rotate(-9deg); }
+  48% { transform: translateX(2px) rotate(8deg); }
+  70% { transform: translateX(-1px) rotate(-4deg); }
+}
+
+@keyframes gre-email-draft-lift {
+  42% { transform: translateY(-4px); }
+  72% { transform: translateY(1px); }
+}

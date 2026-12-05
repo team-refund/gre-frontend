@@ -31,7 +31,7 @@ export default function AppLayout({ children }) {
         aria-controls={MENU_ID}
         aria-expanded={isMenuOpen}
         aria-label={isMenuOpen ? '메인 메뉴 닫기' : '메인 메뉴 열기'}
-        className={`absolute top-[7px] z-10 grid size-10 cursor-pointer place-items-center
+        className={`fixed top-[7px] z-30 grid size-10 cursor-pointer place-items-center
           rounded-lg text-gre-text hover:bg-gre-selection focus-visible:outline-2
           focus-visible:outline-gre-accent motion-safe:transition-[left]
           motion-safe:duration-220 motion-safe:ease-out ${
@@ -43,11 +43,15 @@ export default function AppLayout({ children }) {
           <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
-      <div className="min-w-0 overflow-hidden" inert={!isMenuOpen}>
-        <MainMenu
-          id={MENU_ID}
-          pathname={pathname}
-        />
+      <div className="min-w-0" inert={!isMenuOpen}>
+        <div className={`fixed inset-y-0 left-0 overflow-hidden bg-white
+          motion-safe:transition-[width] motion-safe:duration-220 motion-safe:ease-out
+          ${isMenuOpen ? 'w-[min(232px,65vw)]' : 'w-0'}`}>
+          <MainMenu
+            id={MENU_ID}
+            pathname={pathname}
+          />
+        </div>
       </div>
       <div className="@container flex min-w-0 flex-col">
         <TopBar

@@ -29,10 +29,13 @@ function getFieldError(field) {
 }
 
 const TYPES = [
-  ['REFUND_DELAY', '환불 지연'],
-  ['REFUND_NOT_PROCESSED', '환불 미처리'],
-  ['DUPLICATE_CHARGE', '중복 결제'],
-  ['PAYMENT_CORRECTION', '결제 정정'],
+  ['REFUND_DELAY', '환불 지연·미처리'],
+  ['PAYMENT_ERROR', '결제 오류'],
+  ['DELIVERY_ISSUE', '미배송·배송 지연'],
+  ['PRODUCT_DAMAGED', '상품 불량·파손'],
+  ['WRONG_PRODUCT', '상품 설명과 다름·오배송'],
+  ['REFUND_REFUSED', '반품·환불 거절'],
+  ['OTHER', '기타'],
 ];
 
 export default function CaseRegistration() {
@@ -148,23 +151,12 @@ export default function CaseRegistration() {
         className="grid items-start gap-6 @4xl:grid-cols-[1.65fr_1fr]">
         <ConceptCard title="01 사건 정보">
           <fieldset disabled={isSubmitting || isResultUnknown}>
-          <fieldset className="mb-4">
-            <legend className="mb-2 text-sm font-semibold">사건 유형</legend>
-            <div className="flex flex-wrap gap-2">
-              {TYPES.map(([value, label]) => (
-                <label key={value} className="inline-flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm">
-                  <input type="radio" name="caseType" value={value} checked={type === value}
-                    onChange={() => setType(value)} className="peer sr-only" />
-                  <span aria-hidden="true"
-                    className="grid size-4 place-items-center rounded border border-gre-muted bg-white
-                      text-xs text-transparent peer-checked:border-gre-accent peer-checked:bg-gre-accent
-                      peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
-                      peer-focus-visible:outline-gre-accent">✓</span>
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <label className="gre-label mb-4">주요 사건 유형
+            <select name="caseType" className="gre-field" value={type}
+              onChange={(event) => setType(event.target.value)}>
+              {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
           <div className="grid gap-4 @xl:grid-cols-2">
             <label className="gre-label">판매자 *
               <input {...fieldProps('seller')} required

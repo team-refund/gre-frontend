@@ -1,14 +1,14 @@
 import Link from 'next/link';
 
-export function ConceptPage({ title, description, action, backLink, navigation, community = false, contentWidth, children }) {
+export function ConceptPage({ title, description, action, backLink, navigation, community = false, compact = false, contentWidth, children }) {
   return (
-    <main className={community ? 'gre-page gre-community' : 'gre-page'}>
+    <main className={`${community ? 'gre-page gre-community' : 'gre-page'} ${compact ? 'pt-6 @4xl:pt-6' : ''}`}>
       <div className={`gre-page-content ${contentWidth ?? (community ? 'max-w-[1200px]' : '')}`}>
-        {navigation && <div className="mb-4">{navigation}</div>}
+        {navigation && <div className={compact ? 'mb-2' : 'mb-4'}>{navigation}</div>}
         {backLink && <div className="mb-5">{backLink}</div>}
-        <div className="gre-page-header">
+        <div className={`gre-page-header ${compact ? 'mb-4 gap-3' : ''}`}>
           <div>
-            <h1 className="gre-page-title">{title}</h1>
+            <h1 className={compact ? 'text-2xl font-bold tracking-tight' : 'gre-page-title'}>{title}</h1>
             {description && <p className="mt-2 text-sm text-gre-muted">{description}</p>}
           </div>
           {action}
