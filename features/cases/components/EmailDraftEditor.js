@@ -460,8 +460,8 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
       description="초안을 검토하고 승인한 뒤 Gmail로 보내세요."
       action={caseNavigation}
     >
-      <div className={draft ? 'grid items-start gap-6 @min-[640px]:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]' : undefined}>
-        <EmailDraftCard title="이메일 초안">
+      <div className={draft ? 'grid items-start gap-6 [--email-draft-sticky-top:70px] @min-[640px]:grid-cols-[minmax(0,2fr)_minmax(220px,1fr)]' : undefined}>
+        <EmailDraftCard title="이메일 초안" className="@min-[640px]:sticky @min-[640px]:top-[var(--email-draft-sticky-top)]">
           {simulateSendFailure && (
             <p className="mb-2 rounded-md bg-gre-selection px-3 py-2 text-xs text-gre-text">
               발송 실패 검증 모드 · 실제 메일은 발송되지 않아요.
@@ -712,61 +712,60 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
               </div>
             </EmailDraftCard>
             {canEdit && (
-              <div className="min-w-0 @min-[640px]:sticky @min-[640px]:top-4">
-                <EmailDraftCard title="AI 초안 다듬기" collapsible defaultExpanded
-                  headerAction={<EmailDraftHistory draftId={draftId} revisionId={revisionId} />}>
-                  <div>
-                    <label className="gre-label">수정할 내용을 입력하세요.
-                      <textarea ref={instructionsRef} className="gre-field min-h-24 border-gre-accent/30 focus:border-gre-accent"
-                        value={instructions} onChange={(event) => setInstructions(event.target.value)}
-                        onKeyDown={handleInstructionsKeyDown} maxLength={2000} required
-                        disabled={Boolean(action) || !canRevise} />
-                    </label>
-                    <div role="group" aria-label="빠른 수정 가이드" className="mt-2 flex flex-nowrap gap-1 overflow-x-auto p-0.5">
-                      {REVISION_GUIDES.map(({ label, instruction }) => {
-                        const nextInstructions = [instructions.trim(), instruction].filter(Boolean).join('\n');
-                        return (
-                          <button key={label} type="button"
-                            onClick={() => {
-                              shouldFocusInstructions.current = true;
-                              setInstructions(nextInstructions);
-                            }}
-                            disabled={Boolean(action) || !canRevise
-                              || instructions.includes(instruction) || nextInstructions.length > 2000}
-                            className="rounded-full border border-gre-border px-1.5 py-1 text-[11px] whitespace-nowrap
-                              text-gre-muted hover:border-gre-accent/40 hover:bg-gre-selection
-                              hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent
-                              disabled:opacity-50">
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="mt-2 flex items-center justify-end gap-2">
-                      {previousAiContent && (
-                        <button type="button" onClick={handleUndoAiRevision} disabled={Boolean(action)}
-                          className="rounded px-2 py-2 text-xs text-gre-muted hover:text-gre-accent
-                            focus-visible:outline-2 disabled:opacity-50">
-                          AI 수정 되돌리기
+              <EmailDraftCard title="AI 초안 다듬기" collapsible defaultExpanded
+                className="@min-[640px]:sticky @min-[640px]:top-[var(--email-draft-sticky-top)]"
+                headerAction={<EmailDraftHistory draftId={draftId} revisionId={revisionId} />}>
+                <div>
+                  <label className="gre-label">수정할 내용을 입력하세요.
+                    <textarea ref={instructionsRef} className="gre-field min-h-24 border-gre-accent/30 focus:border-gre-accent"
+                      value={instructions} onChange={(event) => setInstructions(event.target.value)}
+                      onKeyDown={handleInstructionsKeyDown} maxLength={2000} required
+                      disabled={Boolean(action) || !canRevise} />
+                  </label>
+                  <div role="group" aria-label="빠른 수정 가이드" className="mt-2 flex flex-nowrap gap-1 overflow-x-auto p-0.5">
+                    {REVISION_GUIDES.map(({ label, instruction }) => {
+                      const nextInstructions = [instructions.trim(), instruction].filter(Boolean).join('\n');
+                      return (
+                        <button key={label} type="button"
+                          onClick={() => {
+                            shouldFocusInstructions.current = true;
+                            setInstructions(nextInstructions);
+                          }}
+                          disabled={Boolean(action) || !canRevise
+                            || instructions.includes(instruction) || nextInstructions.length > 2000}
+                          className="rounded-full border border-gre-border px-1.5 py-1 text-[11px] whitespace-nowrap
+                            text-gre-muted hover:border-gre-accent/40 hover:bg-gre-selection
+                            hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent
+                            disabled:opacity-50">
+                          {label}
                         </button>
-                      )}
-                      <DraftActionIcon action="revise" onClick={handleRevisionSubmit}
-                        disabled={Boolean(action) || !canRevise || !instructions.trim()}
-                        label={action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기'} />
-                    </div>
-                    {revisionError && (
-                      <p role="alert" className="mt-2 text-sm text-red-700">{revisionError}</p>
-                    )}
-                    {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
+                      );
+                    })}
                   </div>
-                  {assistantMessage && (
-                    <div className="mt-3 rounded-xl border border-gre-accent/30 bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
-                      <p className="mb-2 text-xs font-semibold text-gre-accent">AI 수정 도우미</p>
-                      <p className="whitespace-pre-wrap">{assistantMessage}</p>
-                    </div>
+                  <div className="mt-2 flex items-center justify-end gap-2">
+                    {previousAiContent && (
+                      <button type="button" onClick={handleUndoAiRevision} disabled={Boolean(action)}
+                        className="rounded px-2 py-2 text-xs text-gre-muted hover:text-gre-accent
+                          focus-visible:outline-2 disabled:opacity-50">
+                        AI 수정 되돌리기
+                      </button>
+                    )}
+                    <DraftActionIcon action="revise" onClick={handleRevisionSubmit}
+                      disabled={Boolean(action) || !canRevise || !instructions.trim()}
+                      label={action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기'} />
+                  </div>
+                  {revisionError && (
+                    <p role="alert" className="mt-2 text-sm text-red-700">{revisionError}</p>
                   )}
-                </EmailDraftCard>
-              </div>
+                  {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
+                </div>
+                {assistantMessage && (
+                  <div className="mt-3 rounded-xl border border-gre-accent/30 bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
+                    <p className="mb-2 text-xs font-semibold text-gre-accent">AI 수정 도우미</p>
+                    <p className="whitespace-pre-wrap">{assistantMessage}</p>
+                  </div>
+                )}
+              </EmailDraftCard>
             )}
           </div>
         )}
