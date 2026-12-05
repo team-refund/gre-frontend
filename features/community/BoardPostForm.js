@@ -78,7 +78,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
   const [polishPreview, setPolishPreview] = useState(null);
   const polishLogRef = useRef(null);
   const bodyInputRef = useRef(null);
-  const writingFormRef = useRef(null);
+  const writingContainerRef = useRef(null);
   const panelAnchorRef = useRef(null);
   const assistantPanelRef = useRef(null);
   const [isGeneratingDraft, setIsGeneratingDraft] = useState(false);
@@ -181,7 +181,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
     updatePanelTop();
     const observer = new ResizeObserver(updatePanelTop);
     observer.observe(anchor.parentElement);
-    if (writingFormRef.current) observer.observe(writingFormRef.current);
+    if (writingContainerRef.current) observer.observe(writingContainerRef.current);
     window.addEventListener('resize', updatePanelTop);
     return () => {
       observer.disconnect();
@@ -297,8 +297,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
     }
   }
 
-  async function handlePolishDraft(event) {
-    event.preventDefault();
+  async function handlePolishDraft() {
     const instructions = polishInstructions.trim();
     if (!chatSource?.trim() || !instructions || selectedCaseId || isCaseBusy || isSaving) return;
     const boardType = TYPES[board.slug];
@@ -375,8 +374,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
       setFieldErrors((errors) => ({ ...errors, [event.target.name]: '' }));
     }
   }
-  async function handleSubmit(event) {
-    event.preventDefault();
+  async function handleSubmit() {
     if (isSaving || isCaseBusy) return;
     const errors = {};
     if (!values.title?.trim()) errors.title = '제목을 입력해 주세요.';
@@ -397,6 +395,18 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
       setIsSaving(false);
     }
   }
+  function handleAssistantSubmit() {
+    if (selectedCaseId) handleReviseDraft();
+    else handlePolishDraft();
+  }
+
+  function handleWritingKeyDown(event) {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229
+      || !event.target.matches('input:not([type="file"])')) return;
+    event.preventDefault();
+    handleSubmit();
+  }
+
   const fields = [['title', '제목'], ['content', '내용']];
   if (board.slug === 'question-posts') fields.push(['questionCategory', '질문 분류']);
   if (board.slug === 'dispute-posts') {
@@ -419,7 +429,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
         className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 목록으로</Link>}>
       {values && (
         <div className={showDraftPanel ? COMMUNITY_DETAIL_GRID : ''}>
-          <form ref={writingFormRef} className="min-w-0" onSubmit={handleSubmit} noValidate>
+          <div ref={writingContainerRef} className="min-w-0" onKeyDown={handleWritingKeyDown}>
             <ConceptCard className={embedded ? '' : 'py-5'}>
               {!postId && (
                 <nav aria-label="작성할 게시판 선택" className="mb-5 flex flex-wrap gap-1 border-b border-gre-border pb-3">
@@ -559,7 +569,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                         <UpdatedTime createdAt={initialPost.createdAt} updatedAt={initialPost.updatedAt} />
                       </p>
                       <div className="ml-auto flex items-center gap-2 text-xs text-gre-muted">
-                        <button disabled={isSaving || isCaseBusy}
+                        <button type="button" onClick={handleSubmit} disabled={isSaving || isCaseBusy}
                           className="py-1 text-gre-accent hover:underline disabled:opacity-50">
                           {isSaving ? '저장 중' : '수정 완료'}
                         </button>
@@ -574,7 +584,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                 </Fragment>
               ))}
               {!embedded && <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
-                <button className={embedded
+                <button type="button" onClick={handleSubmit} className={embedded
                   ? 'py-1 text-gre-accent hover:underline focus-visible:outline-2 focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50'
                   : 'inline-flex h-8 items-center rounded-lg bg-gre-accent px-3 text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50'} disabled={isSaving || isCaseBusy}>
                   {isSaving ? '저장 중' : postId ? '수정 완료' : '등록'}
@@ -597,7 +607,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                 )}
               </div>}
             </ConceptCard>
-          </form>
+          </div>
           {showDraftPanel && (
             <div ref={panelAnchorRef} className="min-w-0">
               <aside ref={assistantPanelRef} aria-label="AI 글쓰기 도우미"
@@ -713,13 +723,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                     )}
                     </div>
                     {(!selectedCaseId || !isCasePickerOpen) && (
-                      <form className="mt-3 flex min-h-0 flex-1 flex-col"
-                        onSubmit={(event) => {
-                          if (selectedCaseId) {
-                            event.preventDefault();
-                            handleReviseDraft();
-                          } else handlePolishDraft(event);
-                        }}>
+                      <div className="mt-3 flex min-h-0 flex-1 flex-col">
                         {chatTurns.length > 0 && (
                           <div ref={polishLogRef} role="log" aria-label="글 다듬기 대화"
                             className="mb-4 min-h-0 max-h-[300px] flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">
@@ -758,14 +762,14 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                               event.preventDefault();
                               if (!chatSource?.trim() || !polishInstructions.trim()
                                   || isCaseBusy || isSaving) return;
-                              event.currentTarget.form.requestSubmit();
+                              handleAssistantSubmit();
                             }}
                             disabled={isCaseBusy || isSaving} />
                           <div className="mt-1 flex items-center justify-between gap-2">
                             <span className="px-1 text-xs text-gre-muted" role="status">
                               {isGeneratingDraft ? '답변 작성 중…' : !chatSource?.trim() ? '본문을 먼저 입력해 주세요.' : ''}
                             </span>
-                            <button type="submit" className="ml-auto rounded-lg bg-gre-accent px-3 py-2
+                            <button type="button" onClick={handleAssistantSubmit} className="ml-auto rounded-lg bg-gre-accent px-3 py-2
                               text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2
                               focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50"
                               disabled={!chatSource?.trim() || !polishInstructions.trim() || isCaseBusy || isSaving}>
@@ -774,7 +778,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                           </div>
                         </div>
                         {polishMessage && <p role="status" className="mt-2 shrink-0 text-sm">{polishMessage}</p>}
-                      </form>
+                      </div>
                     )}
                   </div>
                 </section>

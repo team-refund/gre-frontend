@@ -1,40 +1,32 @@
-import Link from 'next/link';
-
-import { ConceptCard } from '@/components/ui/ConceptLayout';
+import CaseDetailDialog from './CaseDetailDialog';
 import CaseLifecycleActions from './CaseLifecycleActions';
 
 export default function CaseEmailMessageCard({ caseId, caseStatus, message, errorMessage, closeHref }) {
   return (
-    <ConceptCard className="mt-6">
-      <header className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="gre-section-title">이메일 상세</h2>
-        <Link href={closeHref} scroll={false} className="gre-button" aria-label="이메일 상세 닫기">
-          <span aria-hidden="true">×</span>
-        </Link>
-      </header>
+    <CaseDetailDialog title="이메일 상세" closeHref={closeHref}>
       {errorMessage ? (
         <p role="alert">{errorMessage}</p>
       ) : (
         <>
-          <h3 className="wrap-anywhere font-semibold">{message.subject || '제목 없음'}</h3>
-          <dl className="mt-3 grid gap-2 text-sm">
-            <div>
-              <dt className="inline text-gre-muted">보낸 사람 </dt>
-              <dd className="inline wrap-anywhere">{message.from ?? '—'}</dd>
-            </div>
-            <div>
-              <dt className="inline text-gre-muted">받는 사람 </dt>
-              <dd className="inline wrap-anywhere">{message.to ?? '—'}</dd>
-            </div>
-          </dl>
-          <p className="mt-4 wrap-anywhere whitespace-pre-wrap border-t border-gre-border pt-4 text-sm">
-            {message.body || '본문이 없습니다.'}
-          </p>
+          <div className="grid gap-3">
+            <label className="gre-label">발신자
+              <textarea className="gre-field" rows={1} readOnly value={message.from ?? '—'} />
+            </label>
+            <label className="gre-label">수신자
+              <textarea className="gre-field" rows={1} readOnly value={message.to ?? '—'} />
+            </label>
+            <label className="gre-label">제목
+              <textarea className="gre-field" rows={2} readOnly value={message.subject || '제목 없음'} />
+            </label>
+            <label className="gre-label">본문
+              <textarea className="gre-field" rows={10} readOnly value={message.body || '본문이 없습니다.'} />
+            </label>
+          </div>
           {caseStatus === 'IN_PROGRESS' && message.direction === 'INBOUND' && (
             <CaseLifecycleActions caseId={caseId} status={caseStatus} messageId={message.messageId} />
           )}
         </>
       )}
-    </ConceptCard>
+    </CaseDetailDialog>
   );
 }
