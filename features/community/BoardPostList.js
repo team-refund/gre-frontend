@@ -4,7 +4,8 @@ import { COMMUNITY_CONTENT_WIDTH, COMMUNITY_DETAIL_GRID } from './communityLayou
 import PopularPostsPanel from './PopularPostsPanel';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { ConceptBadge, ConceptCard, ConceptPage } from '@/components/ui/ConceptLayout';
 import { getCurrentCommunityUser, listPosts } from './api/posts';
 import { useCurrentUser } from '@/contexts/CurrentUserContext';
@@ -17,6 +18,17 @@ const BOARD_TYPES = {
 };
 
 export default function BoardPostList({ slug, pageNo, searchType, keyword }) {
+  const router = useRouter();
+  const searchRef = useRef(null);
+
+  function handleSearch() {
+    const query = new URLSearchParams({
+      searchType: searchRef.current.querySelector('select').value,
+      keyword: searchRef.current.querySelector('input').value,
+    });
+    router.push(`/community/${slug}?${query}`);
+  }
+
   const board = BOARDS.find((item) => item.slug === slug);
   const [result, setResult] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -81,7 +93,7 @@ export default function BoardPostList({ slug, pageNo, searchType, keyword }) {
           </Link>
         ))}
       </nav>
-      <form key={`${slug}-${searchType}-${keyword}`} action={`/community/${slug}`}
+      <div key={`${slug}-${searchType}-${keyword}`} ref={searchRef}
         className="flex flex-wrap items-center gap-2" role="search" aria-label="게시글 검색">
         <select name="searchType" defaultValue={searchType} aria-label="검색 기준"
           className="h-8 rounded-lg border border-gre-border bg-white px-2 text-xs focus-visible:outline-gre-accent">
@@ -89,12 +101,17 @@ export default function BoardPostList({ slug, pageNo, searchType, keyword }) {
           <option value="content">제목+내용</option>
           <option value="comment">댓글</option>
         </select>
-        <input name="keyword" type="search" defaultValue={keyword} aria-label="검색어"
+        <input name="keyword" type="search" defaultValue={keyword}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+            event.preventDefault();
+            handleSearch();
+          }} aria-label="검색어"
           placeholder="작성자는 사용자 ID로 검색" maxLength={200}
           className="h-8 w-44 rounded-lg border border-gre-border px-3 text-xs placeholder:text-gre-muted focus-visible:outline-gre-accent" />
-        <button type="submit" className="h-8 rounded-lg bg-gre-selection px-3 text-xs font-semibold text-gre-accent hover:bg-gre-accent/15">검색</button>
+        <button type="button" onClick={handleSearch} className="h-8 rounded-lg bg-gre-selection px-3 text-xs font-semibold text-gre-accent hover:bg-gre-accent/15">검색</button>
         {keyword && <Link href={`/community/${slug}`} className="text-xs text-gre-muted hover:underline">초기화</Link>}
-      </form>
+      </div>
       </div>
       <h2 className="gre-section-title mb-3">
         {isLoading || message ? '게시글' : `${keyword ? '검색 결과' : '게시글'} ${result?.pager.totalRows ?? 0}개`}
