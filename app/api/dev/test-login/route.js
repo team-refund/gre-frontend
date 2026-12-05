@@ -1,12 +1,14 @@
 import axios from 'axios';
 
+import { isTestLoginEnabled } from '@/features/auth/testLoginConfig';
+
 const TEST_LOGIN_PATH = '/api/dev/test-login';
 const SESSION_COOKIE_NAME = 'JSESSIONID';
 const MAX_LOGIN_ID_LENGTH = 50;
 
 export async function POST(request) {
   const apiBaseUrl = process.env.API_BASE_URL;
-  if (process.env.NODE_ENV !== 'development' || !apiBaseUrl) {
+  if (!isTestLoginEnabled() || !apiBaseUrl) {
     return new Response(null, { status: 404 });
   }
 

@@ -19,4 +19,3 @@ export function formatCommunityDate(value) {
   const date = Object.fromEntries(parts.map(({ type, value: part }) => [type, part]));
   return `${date.year}.${date.month}.${date.day} ${date.hour}:${date.minute}`;
 }
-

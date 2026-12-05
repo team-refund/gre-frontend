@@ -1,7 +1,7 @@
 import { ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { getCaseEvidence, getCaseEvidences } from '@/features/cases/api/caseApi';
 import CaseEvidenceList from '@/features/cases/components/CaseEvidenceList';
-import CaseEvidenceDialog from '@/features/cases/components/CaseEvidenceDialog';
+import CaseDetailDialog from '@/features/cases/components/CaseDetailDialog';
 
 export default async function CaseEvidencePage({ searchParams }) {
   const { id, evidenceId } = await searchParams;
@@ -27,7 +27,8 @@ export default async function CaseEvidencePage({ searchParams }) {
             )}
           </ConceptCard>
         {selected && (
-          <CaseEvidenceDialog key={evidenceId} caseId={id}>
+          <CaseDetailDialog key={evidenceId} title="증빙 상세"
+            closeHref={`/cases/detail/evidence?id=${encodeURIComponent(id)}`}>
             {selected.errorMessage ? <p role="alert">{selected.errorMessage}</p> : (
               <>
                 <CaseEvidenceList evidences={[selected.data]} caseId={id} isDetail />
@@ -37,7 +38,7 @@ export default async function CaseEvidencePage({ searchParams }) {
                 </p>
               </>
             )}
-          </CaseEvidenceDialog>
+          </CaseDetailDialog>
         )}
       </ConceptPage>
     );

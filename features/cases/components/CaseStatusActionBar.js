@@ -8,8 +8,6 @@ const STATUS_GUIDANCE = {
   NEED_USER_INFO: '검토에 필요한 추가 정보가 있어요. 아래 질문에 답변해 주세요.',
   WAITING_APPROVAL: '작성된 이메일 초안을 확인하고 승인해 주세요.',
   WAITING_SEND: '승인된 이메일 초안을 확인하고 발송해 주세요.',
-  IN_PROGRESS: '판매자와 대응 중이에요. 답신이 도착했다면 확인해 주세요.',
-  WAITING_REFUND: '결제수단에서 실제 환불 여부를 확인해 주세요.',
   RESOLVED: '환불이 확인되었어요. 사건을 종료할 수 있어요.',
   CLOSED: '종료된 사건이에요. 아래에서 처리 기록을 확인할 수 있어요.',
 };
@@ -40,8 +38,7 @@ export default function CaseStatusActionBar({ caseId, status, nextAction, emailD
   ), null);
 
   return (
-    <section aria-label="사건 업무 상태 및 작업"
-      className="gre-card mb-6 bg-gre-selection">
+    <section aria-label="사건 업무 상태 및 작업">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="gre-section-title">업무 진행 상태</h2>
       </div>
@@ -67,22 +64,15 @@ export default function CaseStatusActionBar({ caseId, status, nextAction, emailD
           })}
         </ol>
       </div>
-      <div className="mt-4 border-t border-gre-border pt-4">
-        {[1, 2].includes(currentStage) && (
-          <p className="mb-2 text-base text-gre-muted">
-            검토에서는 추가 정보를 확인하고, 대응에서는 초안 승인·발송과 판매자 답신을 확인합니다. 필요에 따라 두 단계를 오가며 진행합니다.
-          </p>
-        )}
-        <p className="leading-7">
-          {STATUS_GUIDANCE[status] ?? '아래에서 사건의 진행 상황을 확인하세요.'}
-        </p>
-      </div>
+      {STATUS_GUIDANCE[status] && (
+        <p className="mt-4 border-t border-gre-border pt-4 leading-7">{STATUS_GUIDANCE[status]}</p>
+      )}
       {status === 'NEED_USER_INFO' && (
         <Link className="gre-button gre-button-primary mt-4" href="#case-additional-info">
           추가 정보 답변하기
         </Link>
       )}
-      {latestDraft && (
+      {latestDraft && latestDraft.status !== 'SENT' && (
         <Link className="gre-button gre-button-primary mt-4" href={{
           pathname: '/cases/detail/email-draft',
           query: { draftId: String(latestDraft.id) },

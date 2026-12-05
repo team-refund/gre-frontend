@@ -54,9 +54,7 @@ export default async function CaseRunsPage({ searchParams }) {
           {selected.data?.status === 'COMPLETED' ? (
             <>
               <CaseSummaryText
-                caseId={id}
                 summary={selected.data.caseSummary || '저장된 사건 요약이 없어요.'}
-                sources={selected.data.caseSummarySources}
               />
               {selected.data.steps?.length > 0 && (
                 <div className="mt-4 border-t border-gre-border pt-4">

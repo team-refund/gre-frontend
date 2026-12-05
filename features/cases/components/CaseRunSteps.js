@@ -1,12 +1,12 @@
 import { ConceptBadge } from '@/components/ui/ConceptLayout';
 
 const STEP_LABELS = {
-  ORCHESTRATOR: '지휘자 · 검토 계획 및 결과 종합',
-  ORCHESTRATOR_DECISION: '지휘자 · 다음 행동 판단',
-  EVIDENCE_ANALYSIS: '사진 분석 AI · 첨부 증빙 검토',
-  CASE_REVIEW: '사건 검토 AI · 사건·이메일·증빙 정보 검토',
-  POLICY_REVIEW: '정책 검토 · 환불 정책 검색 및 근거 정리',
-  EMAIL_DRAFT: '이메일 초안 AI · 판매자에게 보낼 초안 작성',
+  ORCHESTRATOR: 'GRE',
+  ORCHESTRATOR_DECISION: 'GRE · 다음 행동 판단',
+  EVIDENCE_ANALYSIS: '사진 분석 Agent',
+  CASE_REVIEW: '사건 분석 Agent',
+  POLICY_REVIEW: '정책 분석 Agent',
+  EMAIL_DRAFT: '이메일 초안 Agent',
 };
 
 const STATUS_LABELS = {
@@ -22,13 +22,15 @@ const LEGACY_STEP_TYPES = {
   'orchestrator-decision': 'ORCHESTRATOR_DECISION',
   'case-review': 'CASE_REVIEW',
   'policy-review': 'POLICY_REVIEW',
+  'email-draft': 'EMAIL_DRAFT',
 };
 
 function StepBranch({ step, steps, ancestors = [] }) {
   const visited = [...ancestors, step.stepId];
   const children = steps.filter((item) =>
     item.parentStepId === step.stepId && !visited.includes(item.stepId));
-  const type = step.agentOrTool ?? LEGACY_STEP_TYPES[step.stepId];
+  const type = step.agentOrTool ?? LEGACY_STEP_TYPES[step.stepId]
+    ?? (step.stepId.startsWith('image-analysis-') ? 'EVIDENCE_ANALYSIS' : undefined);
   const label = Object.hasOwn(STEP_LABELS, type) ? STEP_LABELS[type] : step.label;
 
   return (

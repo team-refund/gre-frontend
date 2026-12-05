@@ -49,9 +49,9 @@ export function ConceptCard({ title, action, children, className = '', collapsib
   );
 }
 
-export function ConceptLink({ href, children, primary = false }) {
+export function ConceptLink({ href, children, primary = false, scroll }) {
   return (
-    <Link className={primary ? 'gre-button gre-button-primary' : 'gre-button'} href={href}>
+    <Link className={primary ? 'gre-button gre-button-primary' : 'gre-button'} href={href} scroll={scroll}>
       {children}
     </Link>
   );

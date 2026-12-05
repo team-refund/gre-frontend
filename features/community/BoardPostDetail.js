@@ -370,8 +370,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
     setCommentMessage('');
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+  async function handleSubmit() {
     if (isSubmitting) return;
     if (!content.trim()) {
       setContentError(`${commentLabel} 내용을 입력해 주세요.`);
@@ -690,7 +689,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
         <div ref={composerSlotRef} className="mt-4">
         <div ref={composerRef} className={`rounded-xl bg-white ${isComposerSticky
           ? 'shadow-[0_4px_20px_rgb(41_63_135/10%)]' : ''}`}>
-        <form onSubmit={handleSubmit} noValidate className="rounded-xl border border-gre-border
+        <div className="rounded-xl border border-gre-border
           bg-white px-3 py-2 focus-within:border-gre-accent/40 focus-within:ring-2 focus-within:ring-gre-accent/10">
           <div className="flex items-start gap-2">
           <label className="min-w-0 flex-1">
@@ -705,7 +704,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
                 if (event.target.value.trim()) setContentError('');
               }} required disabled={isSubmitting} />
           </label>
-          <button type="submit" className="min-h-8 shrink-0 rounded-lg bg-gre-accent px-3
+          <button type="button" onClick={handleSubmit} className="min-h-8 shrink-0 rounded-lg bg-gre-accent px-3
             text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2
             focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50"
             disabled={isSubmitting}>
@@ -714,7 +713,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
           </div>
           {contentError && <p id="comment-content-error" role="alert"
             className="mt-1 text-sm text-red-600">{contentError}</p>}
-        </form>
+        </div>
         {submitMessage && <p role="status" className="mt-2 text-sm text-gre-muted">{submitMessage}</p>}
         </div>
         </div>
