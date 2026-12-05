@@ -641,134 +641,132 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
           </div>}
         </EmailDraftCard>
         {draft && (
-          <div className="min-w-0 @min-[640px]:self-stretch">
-            <div className="flex min-w-0 flex-col gap-6 @min-[640px]:sticky
-              @min-[640px]:top-[var(--email-draft-sticky-top)]">
-              <EmailDraftCard title={`첨부파일 (${attachedEvidences.length})`} collapsible>
-                <div className="grid gap-3">
-                  {attachedEvidences.length > 0 ? (
-                    <ul className="grid gap-2" aria-label="첨부된 파일">
-                      {attachedEvidences.map((item) => (
-                        <li key={item.id} className="flex min-w-0 items-center gap-2 rounded-[9px]
-                          border border-gre-border bg-gre-canvas px-3 py-2">
-                          <button type="button" aria-haspopup="dialog"
-                            onClick={() => {
-                              setPreviewAttachment(item);
-                              attachmentPreviewRef.current?.showModal();
-                            }}
-                            className="min-w-0 flex-1 rounded-sm text-left text-sm font-medium wrap-anywhere
-                              hover:text-gre-accent hover:underline hover:underline-offset-2
-                              focus-visible:outline-2 focus-visible:outline-gre-accent">
-                            {item.originalFilename || `증빙 #${item.id}`}
-                          </button>
-                          {canEdit && (
-                            <button type="button"
-                              className="shrink-0 rounded-md px-2 py-1 text-xs text-gre-muted
-                                hover:bg-white hover:text-red-700 focus-visible:outline-2
-                                focus-visible:outline-gre-accent disabled:opacity-50"
-                              aria-label={`${item.originalFilename || `증빙 #${item.id}`} 제거`}
-                              disabled={Boolean(action)} onClick={() => handleRemoveAttachment(item.id)}>
-                              제거
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="rounded-[9px] border border-dashed border-gre-border
-                      bg-gre-canvas px-3 py-3 text-sm text-gre-muted">
-                      {canEdit && availableEvidences.length === 0
-                        ? '첨부할 사건 증빙이 없어요.' : '첨부된 파일이 없어요.'}
-                    </p>
-                  )}
-                  {canEdit && addableEvidences.length > 0 && (
-                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2">
-                      <div className="relative min-w-0">
-                        <select className="gre-draft-evidence-select gre-field h-10 min-w-0 appearance-none truncate py-0! pr-8!
-                            disabled:opacity-50"
-                          aria-label="추가할 첨부파일 선택"
-                          value={selectedEvidenceId} disabled={Boolean(action)}
-                          onChange={(event) => setSelectedEvidenceId(event.target.value)}>
-                          <option value="" disabled hidden>첨부할 증빙 선택</option>
-                          {addableEvidences.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.originalFilename || `증빙 #${item.id}`}
-                            </option>
-                          ))}
-                        </select>
-                        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3
-                          size-1.5 -translate-y-1/2 rotate-45 border-r border-b border-current text-gre-muted" />
-                      </div>
-                      <button type="button" onClick={handleAddAttachment}
-                        disabled={Boolean(action) || !selectedEvidenceId}
-                        className="gre-button h-10 whitespace-nowrap">
-                        추가
-                      </button>
-                    </div>
-                  )}
-                  {canEdit && hasUnsavedAttachments && (
-                    <p role="status" className="text-xs text-gre-muted">
-                      저장 또는 승인하면 반영돼요.
-                    </p>
-                  )}
-                </div>
-              </EmailDraftCard>
-              {canEdit && (
-                <EmailDraftCard title="AI 초안 다듬기" collapsible defaultExpanded
-                  headerAction={<EmailDraftHistory draftId={draftId} revisionId={revisionId} />}>
-                  <div>
-                    <label className="gre-label">수정할 내용을 입력하세요.
-                      <textarea ref={instructionsRef} className="gre-field min-h-24 border-gre-accent/30 focus:border-gre-accent"
-                        value={instructions} onChange={(event) => setInstructions(event.target.value)}
-                        onKeyDown={handleInstructionsKeyDown} maxLength={2000} required
-                        disabled={Boolean(action) || !canRevise} />
-                    </label>
-                    <div role="group" aria-label="빠른 수정 가이드" className="mt-2 flex flex-nowrap gap-1 overflow-x-auto p-0.5">
-                      {REVISION_GUIDES.map(({ label, instruction }) => {
-                        const nextInstructions = [instructions.trim(), instruction].filter(Boolean).join('\n');
-                        return (
-                          <button key={label} type="button"
-                            onClick={() => {
-                              shouldFocusInstructions.current = true;
-                              setInstructions(nextInstructions);
-                            }}
-                            disabled={Boolean(action) || !canRevise
-                              || instructions.includes(instruction) || nextInstructions.length > 2000}
-                            className="rounded-full border border-gre-border px-1.5 py-1 text-[11px] whitespace-nowrap
-                              text-gre-muted hover:border-gre-accent/40 hover:bg-gre-selection
-                              hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent
-                              disabled:opacity-50">
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="mt-2 flex items-center justify-end gap-2">
-                      {previousAiContent && (
-                        <button type="button" onClick={handleUndoAiRevision} disabled={Boolean(action)}
-                          className="rounded px-2 py-2 text-xs text-gre-muted hover:text-gre-accent
-                            focus-visible:outline-2 disabled:opacity-50">
-                          AI 수정 되돌리기
+          <div className="flex min-w-0 flex-col gap-6 @min-[640px]:self-stretch">
+            <EmailDraftCard title={`첨부파일 (${attachedEvidences.length})`} collapsible>
+              <div className="grid gap-3">
+                {attachedEvidences.length > 0 ? (
+                  <ul className="grid gap-2" aria-label="첨부된 파일">
+                    {attachedEvidences.map((item) => (
+                      <li key={item.id} className="flex min-w-0 items-center gap-2 rounded-[9px]
+                        border border-gre-border bg-gre-canvas px-3 py-2">
+                        <button type="button" aria-haspopup="dialog"
+                          onClick={() => {
+                            setPreviewAttachment(item);
+                            attachmentPreviewRef.current?.showModal();
+                          }}
+                          className="min-w-0 flex-1 rounded-sm text-left text-sm font-medium wrap-anywhere
+                            hover:text-gre-accent hover:underline hover:underline-offset-2
+                            focus-visible:outline-2 focus-visible:outline-gre-accent">
+                          {item.originalFilename || `증빙 #${item.id}`}
                         </button>
-                      )}
-                      <DraftActionIcon action="revise" onClick={handleRevisionSubmit}
-                        disabled={Boolean(action) || !canRevise || !instructions.trim()}
-                        label={action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기'} />
+                        {canEdit && (
+                          <button type="button"
+                            className="shrink-0 rounded-md px-2 py-1 text-xs text-gre-muted
+                              hover:bg-white hover:text-red-700 focus-visible:outline-2
+                              focus-visible:outline-gre-accent disabled:opacity-50"
+                            aria-label={`${item.originalFilename || `증빙 #${item.id}`} 제거`}
+                            disabled={Boolean(action)} onClick={() => handleRemoveAttachment(item.id)}>
+                            제거
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-[9px] border border-dashed border-gre-border
+                    bg-gre-canvas px-3 py-3 text-sm text-gre-muted">
+                    {canEdit && availableEvidences.length === 0
+                      ? '첨부할 사건 증빙이 없어요.' : '첨부된 파일이 없어요.'}
+                  </p>
+                )}
+                {canEdit && addableEvidences.length > 0 && (
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2">
+                    <div className="relative min-w-0">
+                      <select className="gre-draft-evidence-select gre-field h-10 min-w-0 appearance-none truncate py-0! pr-8!
+                          disabled:opacity-50"
+                        aria-label="추가할 첨부파일 선택"
+                        value={selectedEvidenceId} disabled={Boolean(action)}
+                        onChange={(event) => setSelectedEvidenceId(event.target.value)}>
+                        <option value="" disabled hidden>첨부할 증빙 선택</option>
+                        {addableEvidences.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.originalFilename || `증빙 #${item.id}`}
+                          </option>
+                        ))}
+                      </select>
+                      <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3
+                        size-1.5 -translate-y-1/2 rotate-45 border-r border-b border-current text-gre-muted" />
                     </div>
-                    {revisionError && (
-                      <p role="alert" className="mt-2 text-sm text-red-700">{revisionError}</p>
-                    )}
-                    {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
+                    <button type="button" onClick={handleAddAttachment}
+                      disabled={Boolean(action) || !selectedEvidenceId}
+                      className="gre-button h-10 whitespace-nowrap">
+                      추가
+                    </button>
                   </div>
-                  {assistantMessage && (
-                    <div className="mt-3 rounded-xl border border-gre-accent/30 bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
-                      <p className="mb-2 text-xs font-semibold text-gre-accent">AI 수정 도우미</p>
-                      <p className="whitespace-pre-wrap">{assistantMessage}</p>
-                    </div>
+                )}
+                {canEdit && hasUnsavedAttachments && (
+                  <p role="status" className="text-xs text-gre-muted">
+                    저장 또는 승인하면 반영돼요.
+                  </p>
+                )}
+              </div>
+            </EmailDraftCard>
+            {canEdit && (
+              <EmailDraftCard title="AI 초안 다듬기" collapsible defaultExpanded
+                className="@min-[640px]:sticky @min-[640px]:top-[var(--email-draft-sticky-top)]"
+                headerAction={<EmailDraftHistory draftId={draftId} revisionId={revisionId} />}>
+                <div>
+                  <label className="gre-label">수정할 내용을 입력하세요.
+                    <textarea ref={instructionsRef} className="gre-field min-h-24 border-gre-accent/30 focus:border-gre-accent"
+                      value={instructions} onChange={(event) => setInstructions(event.target.value)}
+                      onKeyDown={handleInstructionsKeyDown} maxLength={2000} required
+                      disabled={Boolean(action) || !canRevise} />
+                  </label>
+                  <div role="group" aria-label="빠른 수정 가이드" className="mt-2 flex flex-nowrap gap-1 overflow-x-auto p-0.5">
+                    {REVISION_GUIDES.map(({ label, instruction }) => {
+                      const nextInstructions = [instructions.trim(), instruction].filter(Boolean).join('\n');
+                      return (
+                        <button key={label} type="button"
+                          onClick={() => {
+                            shouldFocusInstructions.current = true;
+                            setInstructions(nextInstructions);
+                          }}
+                          disabled={Boolean(action) || !canRevise
+                            || instructions.includes(instruction) || nextInstructions.length > 2000}
+                          className="rounded-full border border-gre-border px-1.5 py-1 text-[11px] whitespace-nowrap
+                            text-gre-muted hover:border-gre-accent/40 hover:bg-gre-selection
+                            hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent
+                            disabled:opacity-50">
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-2 flex items-center justify-end gap-2">
+                    {previousAiContent && (
+                      <button type="button" onClick={handleUndoAiRevision} disabled={Boolean(action)}
+                        className="rounded px-2 py-2 text-xs text-gre-muted hover:text-gre-accent
+                          focus-visible:outline-2 disabled:opacity-50">
+                        AI 수정 되돌리기
+                      </button>
+                    )}
+                    <DraftActionIcon action="revise" onClick={handleRevisionSubmit}
+                      disabled={Boolean(action) || !canRevise || !instructions.trim()}
+                      label={action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기'} />
+                  </div>
+                  {revisionError && (
+                    <p role="alert" className="mt-2 text-sm text-red-700">{revisionError}</p>
                   )}
-                </EmailDraftCard>
-              )}
-            </div>
+                  {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
+                </div>
+                {assistantMessage && (
+                  <div className="mt-3 rounded-xl border border-gre-accent/30 bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
+                    <p className="mb-2 text-xs font-semibold text-gre-accent">AI 수정 도우미</p>
+                    <p className="whitespace-pre-wrap">{assistantMessage}</p>
+                  </div>
+                )}
+              </EmailDraftCard>
+            )}
           </div>
         )}
       </div>
