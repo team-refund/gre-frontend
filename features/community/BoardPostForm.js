@@ -17,6 +17,7 @@ import {
 } from './api/posts';
 import { getCaseStatusLabel } from '@/features/cases/caseDisplay';
 import { BOARDS } from './boards';
+import UpdatedTime, { formatCommunityDate } from './UpdatedTime';
 
 const TYPES = { 'free-posts': 'free', 'question-posts': 'questions', 'dispute-posts': 'disputes' };
 const WRITING_REQUESTS = [
@@ -27,7 +28,7 @@ const WRITING_REQUESTS = [
 const MAX_LENGTHS = { title: 255, merchantName: 255, purchaseSite: 500 };
 const DEFAULT_POST_VALUES = {
   resolutionStatus: 'IN_PROGRESS',
-  questionCategory: '환불·반품',
+  questionCategory: '환불 지연·미처리',
   disputeType: '미배송',
 };
 const DAMAGE_TYPES = [
@@ -37,15 +38,29 @@ const DAMAGE_TYPES = [
 
 const CASE_DAMAGE_TYPES = {
   REFUND_DELAY: '환불 지연',
-  REFUND_NOT_PROCESSED: '환불 지연',
-  DUPLICATE_CHARGE: '중복·과다 결제',
-  PAYMENT_CORRECTION: '중복·과다 결제',
+  PAYMENT_ERROR: '중복·과다 결제',
+  DELIVERY_ISSUE: '미배송',
+  PRODUCT_DAMAGED: '상품 불량·파손',
+  WRONG_PRODUCT: '상품 설명과 다름',
+  REFUND_REFUSED: '반품·환불 거절',
+  OTHER: '기타',
 };
+
+const CASE_QUESTION_CATEGORIES = {
+  REFUND_DELAY: '환불 지연·미처리',
+  PAYMENT_ERROR: '결제 오류',
+  DELIVERY_ISSUE: '미배송·배송 지연',
+  PRODUCT_DAMAGED: '상품 불량·파손',
+  WRONG_PRODUCT: '상품 설명과 다름·오배송',
+  REFUND_REFUSED: '반품·환불 거절',
+  OTHER: '기타',
+};
+const QUESTION_CATEGORIES = Object.values(CASE_QUESTION_CATEGORIES);
 
 export default function BoardPostForm({ slug, postId, embedded = false, initialPost, onSaved, onCancel }) {
   const router = useRouter();
   const board = BOARDS.find((item) => item.slug === slug) ?? BOARDS[0];
-  const [values, setValues] = useState(initialPost ?? null);
+  const [values, setValues] = useState(initialPost ?? (postId ? null : { ...DEFAULT_POST_VALUES }));
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -56,8 +71,8 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
   const [caseMessage, setCaseMessage] = useState('');
   const [draft, setDraft] = useState(null);
   const [isDraftPreviewOpen, setIsDraftPreviewOpen] = useState(false);
-  const [revisionInstructions, setRevisionInstructions] = useState('');
   const [polishTurns, setPolishTurns] = useState([]);
+  const [caseTurns, setCaseTurns] = useState([]);
   const [polishInstructions, setPolishInstructions] = useState('');
   const [polishMessage, setPolishMessage] = useState('');
   const [polishPreview, setPolishPreview] = useState(null);
@@ -74,10 +89,30 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
     : polishPreview;
   const selectedCase = casePage?.cases.find((item) => String(item.id) === selectedCaseId);
   const caseDraftContent = draft?.isApplied ? currentBody : draft?.content;
+  const chatTurns = selectedCaseId ? caseTurns : polishTurns;
+  const chatSource = selectedCaseId ? caseDraftContent : currentBody;
   const lastPolishTurn = polishTurns.at(-1);
   const polishSource = lastPolishTurn?.sourceBody === currentBody
     ? lastPolishTurn.content : currentBody;
   const isFormReady = values !== null;
+
+  useEffect(() => {
+    if (polishMessage !== '본문에 적용했습니다.') return;
+    const timer = setTimeout(() => setPolishMessage(''), 3000);
+    return () => clearTimeout(timer);
+  }, [polishMessage]);
+
+  useEffect(() => {
+    // 완료 안내만 잠시 표시하고, 다시 확인해야 하는 오류 안내는 유지합니다.
+    const completedMessages = [
+      'AI 초안을 본문에 작성했습니다.',
+      '미리보기 내용을 본문에 적용했습니다.',
+      '사건 정보를 입력했습니다.',
+    ];
+    if (!completedMessages.includes(caseMessage)) return;
+    const timer = setTimeout(() => setCaseMessage(''), 3000);
+    return () => clearTimeout(timer);
+  }, [caseMessage]);
 
   useEffect(() => {
     const panel = assistantPanelRef.current;
@@ -139,12 +174,8 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
 
     function updatePanelTop() {
       const formTop = anchor.getBoundingClientRect().top + window.scrollY;
-      const lowestTop = Math.max(16, window.innerHeight - 360);
+      const lowestTop = Math.max(16, window.innerHeight - 376);
       anchor.style.setProperty('--writing-panel-top', `${Math.min(formTop, lowestTop)}px`);
-      const formHeight = writingFormRef.current?.getBoundingClientRect().height;
-      if (formHeight) {
-        anchor.style.setProperty('--writing-panel-height', `${Math.max(360, formHeight)}px`);
-      }
     }
 
     updatePanelTop();
@@ -161,11 +192,27 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
   useEffect(() => {
     const log = polishLogRef.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [polishTurns, selectedCaseId]);
+  }, [polishTurns, caseTurns, selectedCaseId]);
 
   useEffect(() => {
     let active = true;
     async function load() {
+      await Promise.resolve();
+      if (!active) return;
+      // 게시판 전환 시 패널 DOM은 유지하고 게시판별 작성 상태만 초기화합니다.
+      setFieldErrors({});
+      setMessage('');
+      setCasePage(null);
+      setSelectedCaseId('');
+      setIsCasePickerOpen(false);
+      setCaseMessage('');
+      setDraft(null);
+      setCaseTurns([]);
+      setPolishTurns([]);
+      setPolishPreview(null);
+      setPolishInstructions('');
+      setPolishMessage('');
+      setIsDraftPreviewOpen(false);
       try {
         const data = initialPost ?? (postId ? await getPost(TYPES[board.slug], postId)
           : { ...DEFAULT_POST_VALUES });
@@ -186,7 +233,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
       setCasePage(data);
       setSelectedCaseId('');
       setDraft(null);
-      setRevisionInstructions('');
+      setPolishInstructions('');
       if (data.cases.length === 0) setCaseMessage('등록된 사건이 없습니다.');
     } catch {
       setCaseMessage('내 사건을 불러오지 못했습니다. 로그인 상태를 확인하고 다시 시도해 주세요.');
@@ -200,7 +247,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
     setCasePage(null);
     setSelectedCaseId('');
     setDraft(null);
-    setRevisionInstructions('');
+    setPolishInstructions('');
     setCaseMessage('');
   }
 
@@ -230,8 +277,15 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
         setCaseMessage('AI 초안을 본문에 작성했습니다.');
       }
       setDraft({ content, isApplied });
+      setCaseTurns((turns) => [...turns, {
+        instructions: revision?.instructions ?? '사건 정보로 초안을 작성해 주세요.',
+        summary: revision
+          ? '수정 요청을 반영한 초안이 준비됐어요. 본문 위에서 확인하고 적용해 주세요.'
+          : isApplied ? '사건 정보로 작성한 초안을 본문에 넣었어요.'
+            : '사건 정보로 작성한 초안이 준비됐어요. 본문 위에서 확인하고 적용해 주세요.',
+      }]);
       setIsDraftPreviewOpen(false);
-      setRevisionInstructions('');
+      setPolishInstructions('');
     } catch (error) {
       setCaseMessage(error.code === 'COMMUNITY_POST_DRAFT_SOURCE_NOT_READY'
         ? '사건 요약이 아직 준비되지 않았습니다. 분석 완료 후 다시 시도해 주세요.'
@@ -246,7 +300,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
   async function handlePolishDraft(event) {
     event.preventDefault();
     const instructions = polishInstructions.trim();
-    if (!currentBody.trim() || !instructions || selectedCaseId || isCaseBusy || isSaving) return;
+    if (!chatSource?.trim() || !instructions || selectedCaseId || isCaseBusy || isSaving) return;
     const boardType = TYPES[board.slug];
     setIsGeneratingDraft(true);
     setPolishMessage('');
@@ -264,7 +318,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
   }
 
   function handleReviseDraft() {
-    const instructions = revisionInstructions.trim();
+    const instructions = polishInstructions.trim();
     if (!caseDraftContent?.trim() || !instructions) return;
     return handleGenerateDraft({ currentContent: caseDraftContent, instructions });
   }
@@ -298,7 +352,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
       const data = await getMyCase(selectedCaseId);
       setValues((previous) => {
         if (isQuestion) {
-          return { ...previous, questionCategory: '환불·반품' };
+          return { ...previous, questionCategory: CASE_QUESTION_CATEGORIES[data.caseType] ?? '기타' };
         }
         return {
           ...previous,
@@ -333,7 +387,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
     try {
       const saved = await savePost(TYPES[board.slug], postId, values);
       if (onSaved) {
-        onSaved(values);
+        onSaved(saved);
         return;
       }
       router.push(`/community/${board.slug}/detail?postId=${saved.postId}`);
@@ -350,35 +404,71 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
       ['disputeType', '피해 유형'], ['resolutionStatus', '해결 상태']);
   }
   // 상세 화면과 같은 순서로 배치해 편집 전환 시 위치 변화를 줄입니다.
-  const displayFields = embedded
-    ? [fields[0], ...fields.slice(2), fields[1]] : fields;
+  const isDisputeBoard = board.slug === 'dispute-posts';
+  const displayFields = isDisputeBoard ? fields.slice(0, 2)
+    : [fields[0], ...fields.slice(2), fields[1]];
   const showDraftPanel = true;
   const supportsCaseDraft = board.slug !== 'free-posts';
 
   const Page = embedded ? EmbeddedPostForm : ConceptPage;
   return (
-    <Page community
+    <Page community compact
       contentWidth={COMMUNITY_CONTENT_WIDTH}
       title={`${board.title} ${postId ? '수정' : '글쓰기'}`}
       navigation={<Link href={`/community/${board.slug}`}
         className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 목록으로</Link>}>
-      {!postId && (
-        <nav aria-label="게시판 분류" className="mb-6 flex flex-wrap gap-2">
-          {BOARDS.map((item) => (
-            <Link key={item.slug} href={`/community/create-post?board=${item.slug}`}
-              aria-current={item.slug === board.slug ? 'page' : undefined}
-              className={item.slug === board.slug ? 'gre-button gre-button-primary' : 'gre-button'}>
-              {item.title}
-            </Link>
-          ))}
-        </nav>
-      )}
       {values && (
         <div className={showDraftPanel ? COMMUNITY_DETAIL_GRID : ''}>
           <form ref={writingFormRef} className="min-w-0" onSubmit={handleSubmit} noValidate>
-            <ConceptCard>
+            <ConceptCard className={embedded ? '' : 'py-5'}>
+              {!postId && (
+                <nav aria-label="작성할 게시판 선택" className="mb-5 flex flex-wrap gap-1 border-b border-gre-border pb-3">
+                  {BOARDS.map((item) => (
+                    <Link key={item.slug} href={`/community/create-post?board=${item.slug}`}
+                      aria-current={item.slug === board.slug ? 'page' : undefined}
+                      className={`inline-flex h-8 items-center rounded-lg px-3 text-xs font-semibold
+                        focus-visible:outline-2 focus-visible:outline-gre-accent ${item.slug === board.slug
+                          ? 'bg-gre-selection text-gre-accent' : 'text-gre-muted hover:bg-gre-canvas hover:text-gre-text'}`}>
+                      {item.title}
+                    </Link>
+                  ))}
+                </nav>
+              )}
               {displayFields.map(([name, label]) => (
                 <Fragment key={name}>
+                  {isDisputeBoard && name === 'content' && (
+                    <div role="group" aria-label="피해사례 정보"
+                      className="mb-5 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-xl bg-gre-canvas px-4 py-2 text-sm leading-5 @xl:grid-cols-2">
+                      {[
+                        ['merchantName', '판매자'], ['disputeType', '피해 유형'],
+                        ['purchaseSite', '구매 사이트'], ['resolutionStatus', '해결 상태'],
+                      ].map(([field, fieldLabel]) => (
+                        <label key={field} className="grid h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2">
+                          <span className="shrink-0 font-medium">{fieldLabel}:</span>
+                          {field === 'disputeType' || field === 'resolutionStatus' ? (
+                            <select name={field} value={values[field] ?? ''} onChange={handleChange}
+                              disabled={isSaving}
+                              className="h-7 w-full min-w-0 rounded-md border border-gre-border bg-white px-2 text-sm focus-visible:outline-2 focus-visible:outline-gre-accent">
+                              {field === 'disputeType' ? <>
+                                <option value="" disabled>피해 유형 선택</option>
+                                {values[field] && !DAMAGE_TYPES.includes(values[field]) && (
+                                  <option value={values[field]}>{values[field]}</option>
+                                )}
+                                {DAMAGE_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+                              </> : <>
+                                <option value="IN_PROGRESS">진행 중</option>
+                                <option value="RESOLVED">해결 완료</option>
+                              </>}
+                            </select>
+                          ) : (
+                            <input name={field} value={values[field] ?? ''} onChange={handleChange}
+                              disabled={isSaving} maxLength={MAX_LENGTHS[field]}
+                              className="h-7 w-full min-w-0 rounded-md border border-gre-border bg-white px-2 text-sm focus-visible:outline-2 focus-visible:outline-gre-accent" />
+                          )}
+                        </label>
+                      ))}
+                    </div>
+                  )}
                   {name === 'content' && previewContent && (
                     <section aria-labelledby="case-draft-preview-title"
                       className="mb-4 rounded-lg border border-gre-border bg-gre-accent/5 p-4">
@@ -401,11 +491,11 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                       </div>
                     </section>
                   )}
-                  <label className={embedded && name === 'questionCategory'
-                    ? 'mb-4 flex min-h-7 flex-wrap items-center gap-2 text-xs text-gre-muted'
+                  <label className={name === 'questionCategory'
+                    ? 'mb-5 flex min-h-7 flex-wrap items-center gap-2 rounded-xl bg-gre-canvas px-4 py-2 text-sm text-gre-text'
                     : embedded && name === 'content'
                       ? 'mt-4 block min-w-0'
-                      : `gre-label mb-4 ${embedded && name !== 'title' && name !== 'content' ? 'max-w-sm' : ''}`}>
+                      : `gre-label ${!embedded || name === 'title' ? 'mb-3' : 'mb-4'} ${embedded && name !== 'title' && name !== 'content' ? 'max-w-sm' : ''}`}>
                     <span className={embedded && (name === 'title' || name === 'content') ? 'sr-only' : ''}>{label}</span>
                     {name === 'disputeType' ? (
                       <select className={`gre-field ${embedded ? 'min-h-8 w-auto bg-gre-canvas/50 py-1 text-xs' : ''}`} name={name} value={values[name] ?? ''}
@@ -417,17 +507,16 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                         {DAMAGE_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
                       </select>
                     ) : name === 'questionCategory' ? (
-                      <select className={embedded
-                        ? 'h-7 w-auto rounded-md border border-gre-border bg-gre-canvas/50 px-2 text-xs focus-visible:outline-gre-accent'
-                        : 'gre-field'} name={name} value={values[name] ?? ''}
+                      <select className="h-7 w-auto max-w-full rounded-md border border-gre-border bg-white px-2 text-sm focus-visible:outline-gre-accent"
+                        name={name} value={values[name] ?? ''}
                         onChange={handleChange} disabled={isSaving}>
                         <option value="" disabled>질문 분류 선택</option>
-                        {values[name] && !['환불·반품', '교환', '배송'].includes(values[name]) && (
+                        {values[name] && !QUESTION_CATEGORIES.includes(values[name]) && (
                           <option value={values[name]}>{values[name]}</option>
                         )}
-                        <option value="환불·반품">환불·반품</option>
-                        <option value="교환">교환</option>
-                        <option value="배송">배송</option>
+                        {QUESTION_CATEGORIES.map((category) => (
+                          <option key={category} value={category}>{category}</option>
+                        ))}
                       </select>
                     ) : name === 'resolutionStatus' ? (
                       <select className={`gre-field ${embedded ? 'min-h-8 bg-gre-canvas/50 py-1 text-xs' : ''}`} name={name}
@@ -438,15 +527,15 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                     ) : name === 'content' ? (
                       <textarea ref={bodyInputRef}
                         className={embedded
-                          ? 'block min-h-16 w-full field-sizing-content resize-none whitespace-pre-wrap wrap-anywhere rounded-sm border-0 bg-transparent p-0 text-sm font-normal leading-8 text-gre-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gre-accent/20'
-                          : 'gre-field min-h-[400px] field-sizing-content resize-none'}
+                          ? 'block min-h-16 w-full field-sizing-content resize-none whitespace-pre-wrap wrap-anywhere rounded-sm border-0 bg-transparent p-0 text-sm font-normal leading-7 text-slate-700 ring-1 ring-gre-border focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gre-accent/20'
+                          : 'gre-field min-h-[240px] field-sizing-content resize-none'}
                         name={name} value={values[name] ?? ''}
                         aria-invalid={Boolean(fieldErrors[name])}
                         aria-describedby={fieldErrors[name] ? `${name}-error` : undefined}
                         onChange={handleChange} required disabled={isSaving} />
                     ) : (
                       <input className={embedded && name === 'title'
-                        ? 'block w-full rounded-sm border-0 bg-transparent p-0 text-2xl font-bold leading-snug tracking-tight text-gre-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gre-accent/20'
+                        ? 'block w-full rounded-sm border-0 bg-transparent p-0 text-2xl font-bold leading-snug tracking-tight text-gre-text ring-1 ring-gre-border focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gre-accent/20'
                         : 'gre-field'} name={name} value={values[name] ?? ''}
                         maxLength={MAX_LENGTHS[name]}
                         aria-invalid={Boolean(fieldErrors[name])}
@@ -463,10 +552,11 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                     )}
                   </label>
                   {embedded && name === 'title' && (
-                    <div className="mb-5 flex min-h-[45px] flex-wrap items-center justify-between gap-2 border-b border-gre-border pb-4">
+                    <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-gre-border pb-3">
                       <p className="text-xs text-gre-muted">
                         작성자: {initialPost.authorId} · 조회: {initialPost.viewCount} ·{' '}
-                        {new Date(initialPost.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
+                        {formatCommunityDate(initialPost.createdAt)}
+                        <UpdatedTime createdAt={initialPost.createdAt} updatedAt={initialPost.updatedAt} />
                       </p>
                       <div className="ml-auto flex items-center gap-2 text-xs text-gre-muted">
                         <button disabled={isSaving || isCaseBusy}
@@ -483,11 +573,11 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                   )}
                 </Fragment>
               ))}
-              {!embedded && <div className="flex flex-wrap items-center gap-3">
+              {!embedded && <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
                 <button className={embedded
                   ? 'py-1 text-gre-accent hover:underline focus-visible:outline-2 focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50'
-                  : 'gre-button gre-button-primary'} disabled={isSaving || isCaseBusy}>
-                  {isSaving ? '저장 중' : postId ? '수정 완료' : '저장'}
+                  : 'inline-flex h-8 items-center rounded-lg bg-gre-accent px-3 text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50'} disabled={isSaving || isCaseBusy}>
+                  {isSaving ? '저장 중' : postId ? '수정 완료' : '등록'}
                 </button>
                 {embedded && onCancel && (
                   <>
@@ -502,7 +592,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                     onClick={onCancel}>취소</button>
                 )}
                 {!postId && (
-                  <button type="button" className="gre-button" onClick={handleResetForm}
+                  <button type="button" className="py-1 text-xs text-gre-muted hover:underline focus-visible:outline-2 focus-visible:outline-gre-accent disabled:opacity-50" onClick={handleResetForm}
                     disabled={isSaving || isCaseBusy}>입력 초기화</button>
                 )}
               </div>}
@@ -511,11 +601,11 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
           {showDraftPanel && (
             <div ref={panelAnchorRef} className="min-w-0">
               <aside ref={assistantPanelRef} aria-label="AI 글쓰기 도우미"
-                className="min-w-0 @4xl:fixed @4xl:top-[var(--writing-panel-top,72px)] @4xl:w-[320px]
+                className="community-panel-transition min-w-0 @4xl:fixed @4xl:top-[var(--writing-panel-top,72px)] @4xl:w-[320px]
                   @4xl:motion-safe:translate-y-[var(--assistant-drift,0px)]
-                  @4xl:max-h-[min(var(--writing-panel-height,100dvh),calc(100dvh-var(--writing-panel-top,72px)-1rem))]">
-                <section className="community-panel-transition flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-gre-border
-                  @4xl:max-h-[min(var(--writing-panel-height,100dvh),calc(100dvh-var(--writing-panel-top,72px)-1rem))]
+                  @4xl:max-h-[calc(100dvh-var(--writing-panel-top,72px)-2rem)]">
+                <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-gre-border
+                  @4xl:max-h-[calc(100dvh-var(--writing-panel-top,72px)-2rem)]
                   bg-white shadow-[0_8px_30px_rgb(41_63_135/7%)]">
                   <header className="flex h-[69px] shrink-0 items-center gap-3 border-b border-gre-border
                     bg-linear-to-br from-gre-selection to-white px-5 py-4">
@@ -523,25 +613,26 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                       rounded-xl bg-gre-accent text-lg text-white">✦</span>
                     <h2 className="text-base font-bold tracking-tight">AI 글쓰기 도우미</h2>
                   </header>
-                  <div className="flex min-h-0 min-w-0 flex-col p-4 [&>button]:shrink-0 [&>div]:shrink-0 [&>p]:shrink-0">
+                  <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 py-3">
+                    <div className="shrink-0">
                     {selectedCase && !isCasePickerOpen ? (
-                      <div className="flex items-center justify-between gap-3 rounded-xl bg-gre-canvas px-3 py-2.5">
+                      <div className="flex items-center justify-between gap-2 rounded-xl bg-gre-canvas px-3 py-2">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold"
+                          <p className="truncate text-xs font-semibold"
                             title={selectedCase.title || selectedCase.merchantName}>
                             #{selectedCase.id} {selectedCase.title || selectedCase.merchantName}
                           </p>
-                          <p className="mt-0.5 text-xs text-gre-muted">{getCaseStatusLabel(selectedCase.status)}</p>
+                          <p className="text-xs text-gre-muted">{getCaseStatusLabel(selectedCase.status)}</p>
                         </div>
-                        <button type="button" className="shrink-0 rounded-md px-2 py-2 text-xs font-semibold
+                        <button type="button" className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold
                           text-gre-accent hover:bg-gre-selection focus-visible:outline-2
                           focus-visible:outline-gre-accent disabled:opacity-50"
                           onClick={() => setIsCasePickerOpen(true)} disabled={isCaseBusy || isSaving}>
                           변경
                         </button>
                       </div>
-                    ) : supportsCaseDraft && (
-                      <button type="button" className="flex w-full items-center justify-between gap-2
+                    ) : supportsCaseDraft ? (
+                      <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2
                         rounded-xl border border-gre-border bg-gre-canvas px-3 py-2.5 text-left
                         text-sm font-semibold hover:bg-gre-selection focus-visible:outline-2
                         focus-visible:outline-gre-accent disabled:opacity-50" disabled={isCaseBusy || isSaving}
@@ -554,6 +645,10 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                         {isLoadingCases ? '불러오는 중…' : isCasePickerOpen ? '사건 선택 닫기' : '내 사건 불러오기'}
                         <span aria-hidden="true" className="text-gre-muted">{isCasePickerOpen ? '−' : '+'}</span>
                       </button>
+                    ) : (
+                      <p className="flex min-h-11 items-center rounded-xl bg-gre-canvas px-3 py-2.5 text-xs text-gre-muted">
+                        메모나 본문을 입력하고 다듬어 보세요.
+                      </p>
                     )}
                     {isCasePickerOpen && casePage?.cases.length > 0 && (
                       <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -561,9 +656,10 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                           <select className="gre-field" value={selectedCaseId}
                             onChange={(event) => {
                               setSelectedCaseId(event.target.value);
+                              setCaseTurns([]);
                               if (event.target.value) setIsCasePickerOpen(false);
                               setDraft(null);
-                              setRevisionInstructions('');
+                              setPolishInstructions('');
                               setCaseMessage('');
                             }}
                             disabled={isCaseBusy || isSaving}>
@@ -588,18 +684,26 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                       </div>
                     )}
                     {selectedCaseId && !isCasePickerOpen && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <button type="button" className="gre-button px-2.5 text-xs" onClick={handleImportCase}
-                          disabled={isCaseBusy || isSaving}>정보 불러오기</button>
-                        <button type="button" className="gre-button gre-button-primary px-2.5 text-xs"
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5
+                          text-xs font-medium text-gre-muted hover:bg-gre-selection hover:text-gre-accent
+                          focus-visible:outline-2 focus-visible:outline-gre-accent disabled:opacity-50"
+                          onClick={handleImportCase} disabled={isCaseBusy || isSaving}>
+                          <span aria-hidden="true">↓</span>정보 불러오기
+                        </button>
+                        <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg
+                          bg-gre-selection px-2.5 text-xs font-semibold text-gre-accent
+                          hover:bg-gre-accent/15 focus-visible:outline-2 focus-visible:outline-gre-accent
+                          disabled:opacity-50"
                           onClick={() => handleGenerateDraft()}
                           disabled={isCaseBusy || isSaving}>
+                          <span aria-hidden="true">✦</span>
                           {isGeneratingDraft ? 'AI 처리 중…' : 'AI 초안 작성'}
                         </button>
                       </div>
                     )}
                     {caseMessage && (
-                      <p role="status" className="mt-3 rounded-lg bg-gre-canvas px-3 py-2 text-xs leading-relaxed text-gre-text">
+                      <p role="status" className="mt-1.5 px-1 text-xs leading-relaxed text-gre-muted">
                         {caseMessage}
                       </p>
                     )}
@@ -607,13 +711,19 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                       <button type="button" className="gre-button mt-2" disabled={isSaving}
                         onClick={() => handleLoadCases()}>다시 조회</button>
                     )}
-                    {!selectedCaseId && (
-                      <form className={`flex min-h-0 flex-col ${supportsCaseDraft ? 'mt-4' : ''}`}
-                        onSubmit={handlePolishDraft}>
-                        {polishTurns.length > 0 && (
+                    </div>
+                    {(!selectedCaseId || !isCasePickerOpen) && (
+                      <form className="mt-3 flex min-h-0 flex-1 flex-col"
+                        onSubmit={(event) => {
+                          if (selectedCaseId) {
+                            event.preventDefault();
+                            handleReviseDraft();
+                          } else handlePolishDraft(event);
+                        }}>
+                        {chatTurns.length > 0 && (
                           <div ref={polishLogRef} role="log" aria-label="글 다듬기 대화"
-                            className="mb-4 min-h-0 max-h-96 space-y-3 overflow-y-auto overscroll-contain pr-1">
-                            {polishTurns.map(({ instructions, summary }, index) => (
+                            className="mb-4 min-h-0 max-h-[300px] flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">
+                            {chatTurns.map(({ instructions, summary }, index) => (
                               <div key={index} className="space-y-2 text-sm">
                                 <p aria-label="내 요청" className="ml-auto max-w-[88%] rounded-2xl
                                   rounded-br-sm bg-gre-selection px-3 py-2.5 leading-relaxed
@@ -642,46 +752,29 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                             className="block w-full resize-none px-1 py-1 text-sm outline-none placeholder:text-gre-muted"
                             placeholder="AI에게 어떻게 다듬을지 알려 주세요."
                             onChange={(event) => setPolishInstructions(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key !== 'Enter' || event.shiftKey
+                                  || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                              event.preventDefault();
+                              if (!chatSource?.trim() || !polishInstructions.trim()
+                                  || isCaseBusy || isSaving) return;
+                              event.currentTarget.form.requestSubmit();
+                            }}
                             disabled={isCaseBusy || isSaving} />
                           <div className="mt-1 flex items-center justify-between gap-2">
                             <span className="px-1 text-xs text-gre-muted" role="status">
-                              {isGeneratingDraft ? '답변 작성 중…' : !currentBody.trim() ? '본문을 먼저 입력해 주세요.' : ''}
+                              {isGeneratingDraft ? '답변 작성 중…' : !chatSource?.trim() ? '본문을 먼저 입력해 주세요.' : ''}
                             </span>
                             <button type="submit" className="ml-auto rounded-lg bg-gre-accent px-3 py-2
                               text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2
                               focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50"
-                              disabled={!currentBody.trim() || !polishInstructions.trim() || isCaseBusy || isSaving}>
+                              disabled={!chatSource?.trim() || !polishInstructions.trim() || isCaseBusy || isSaving}>
                               보내기
                             </button>
                           </div>
                         </div>
-                        {polishMessage && <p role="status" className="mt-2 text-sm">{polishMessage}</p>}
+                        {polishMessage && <p role="status" className="mt-2 shrink-0 text-sm">{polishMessage}</p>}
                       </form>
-                    )}
-                  {selectedCaseId && !isCasePickerOpen && (
-                      <div className="mt-4 rounded-xl border border-gre-border bg-gre-canvas p-3">
-                      <div className="mb-2.5 flex flex-wrap gap-1.5" aria-label="빠른 수정 요청">
-                        {WRITING_REQUESTS.map(([label, instruction]) => (
-                          <button key={label} type="button" disabled={isCaseBusy || isSaving}
-                            className="rounded-full border border-gre-border bg-white px-2.5 py-1.5 text-xs
-                              font-medium text-gre-text hover:border-gre-accent/40 hover:bg-gre-selection
-                              focus-visible:outline-2 focus-visible:outline-gre-accent disabled:opacity-50"
-                            onClick={() => setRevisionInstructions(instruction)}>{label}</button>
-                        ))}
-                      </div>
-                        <label className="grid gap-2 text-sm font-semibold">
-                          수정 요청
-                          <textarea className="gre-field resize-none" rows={2} value={revisionInstructions}
-                            placeholder="예: 더 짧게 정리해 주세요."
-                            onChange={(event) => setRevisionInstructions(event.target.value)}
-                            disabled={isCaseBusy || isSaving} />
-                        </label>
-                        <button type="button" className="gre-button gre-button-primary mt-2"
-                          onClick={handleReviseDraft}
-                          disabled={isCaseBusy || isSaving || !caseDraftContent?.trim() || !revisionInstructions.trim()}>
-                          수정 요청
-                        </button>
-                      </div>
                     )}
                   </div>
                 </section>

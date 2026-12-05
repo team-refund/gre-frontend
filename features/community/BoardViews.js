@@ -12,5 +12,5 @@ export async function BoardDetail({ slug, searchParams }) {
 export async function BoardCompose({ searchParams }) {
   const params = await searchParams;
   const slug = params?.board ?? 'free-posts';
-  return <BoardPostForm key={slug} slug={slug} postId={params?.postId} />;
+  return <BoardPostForm slug={slug} postId={params?.postId} />;
 }

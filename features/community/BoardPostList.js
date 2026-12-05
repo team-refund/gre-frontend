@@ -60,15 +60,17 @@ export default function BoardPostList({ slug, pageNo }) {
   }, [slug, pageNo]);
 
   return (
-    <ConceptPage community contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title} description={board.description}
+    <ConceptPage community compact contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title} description={board.description}
       navigation={<Link href="/community"
         className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 커뮤니티 홈</Link>}
       action={<ConceptLink href={`/community/create-post?board=${slug}`} primary>＋ 글쓰기</ConceptLink>}>
-      <nav aria-label="게시판 분류" className="mb-6 flex flex-wrap gap-2">
+      <nav aria-label="게시판 분류" className="mb-4 flex flex-wrap gap-2">
         {BOARDS.map((item) => (
           <Link key={item.slug} href={`/community/${item.slug}`}
             aria-current={item.slug === slug ? 'page' : undefined}
-            className={item.slug === slug ? 'gre-button gre-button-primary' : 'gre-button'}>
+            className={`inline-flex h-9 items-center rounded-lg px-3 text-sm font-semibold
+              focus-visible:outline-2 focus-visible:outline-gre-accent ${item.slug === slug
+                ? 'bg-gre-accent text-white' : 'border border-gre-border bg-white hover:bg-gre-selection'}`}>
             {item.title}
           </Link>
         ))}

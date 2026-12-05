@@ -2,7 +2,8 @@
 
 import { COMMUNITY_CONTENT_WIDTH, COMMUNITY_DETAIL_GRID } from './communityLayout';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ConceptBadge, ConceptCard, ConceptPage } from '@/components/ui/ConceptLayout';
@@ -10,6 +11,45 @@ import { createComment, deleteComment, deletePost, getPost, listComments, update
 import { BOARDS } from './boards';
 import BoardPostForm from './BoardPostForm';
 import { getRelatedPosts } from './api/posts';
+import UpdatedTime, { formatCommunityDate } from './UpdatedTime';
+
+// 삭제 버튼이 있던 자리에서 확인하며, 처리 중에는 중복 요청을 막습니다.
+function InlineDeleteConfirmation({ onDelete, onEdit }) {
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  async function handleDelete() {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    try {
+      if (await onDelete()) setIsConfirming(false);
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  if (!isConfirming) {
+    return <span className="inline-flex items-center justify-end gap-2">
+      <button type="button" className="py-1 hover:underline" onClick={onEdit}>수정</button>
+      <span aria-hidden="true">·</span>
+      <button type="button" className="py-1 hover:underline"
+        onClick={() => setIsConfirming(true)}>삭제</button>
+    </span>;
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2" role="group" aria-label="삭제 확인">
+      <span role="status">삭제할까요?</span>
+      <button type="button" disabled={isDeleting} onClick={handleDelete}
+        className="py-1 font-semibold text-red-600 hover:underline disabled:opacity-50">
+        {isDeleting ? '삭제 중' : '삭제'}
+      </button>
+      <span aria-hidden="true">·</span>
+      <button type="button" disabled={isDeleting} onClick={() => setIsConfirming(false)}
+        className="py-1 hover:underline disabled:opacity-50">취소</button>
+    </span>
+  );
+}
 
 const BOARD_TYPES = {
   'free-posts': 'free',
@@ -28,6 +68,85 @@ const QUESTION_STATUS_LABELS = {
 };
 
 export default function BoardPostDetail({ slug, postId }) {
+  const panelTransitionRef = useRef(null);
+  const commentsAreaRef = useRef(null);
+  const composerSlotRef = useRef(null);
+  const composerRef = useRef(null);
+  const pendingCommentScrollRef = useRef(null);
+  const [isComposerSticky, setIsComposerSticky] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+    let wasActive = false;
+    let animation;
+    function updateComposerPosition() {
+      const area = commentsAreaRef.current;
+      const slot = composerSlotRef.current;
+      const composer = composerRef.current;
+      if (!area || !slot || !composer) return;
+      const bounds = area.getBoundingClientRect();
+      const height = composer.getBoundingClientRect().height;
+      // 제목과 첫 댓글을 읽을 공간까지 들어왔을 때 입력창을 완전히 표시합니다.
+      const activationTop = window.innerHeight - height - 112;
+      const isActive = bounds.top <= activationTop + (wasActive ? 24 : 0)
+        && bounds.bottom > height + (wasActive ? 54 : 78);
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (isActive) {
+        const slotBounds = slot.getBoundingClientRect();
+        slot.style.height = `${height}px`;
+        Object.assign(composer.style, {
+          position: 'fixed',
+          left: `${slotBounds.left}px`,
+          width: `${slotBounds.width}px`,
+          top: `${Math.min(window.innerHeight - height - 16, bounds.bottom - height - 24)}px`,
+          zIndex: '10',
+          pointerEvents: '',
+        });
+        if (!wasActive) {
+          animation?.cancel();
+          if (!reducedMotion) animation = composer.animate(
+            [{ opacity: 0 }, { opacity: 1 }], { duration: 550, easing: 'ease-out' },
+          );
+        }
+      } else if (wasActive) {
+        animation?.cancel();
+        composer.style.pointerEvents = 'none';
+        const restorePosition = () => {
+          if (wasActive || !composer.isConnected) return;
+          slot.style.height = '';
+          composer.removeAttribute('style');
+        };
+        if (reducedMotion) requestAnimationFrame(restorePosition);
+        else {
+          animation = composer.animate([{ opacity: 1 }, { opacity: 0 }],
+            { duration: 350, easing: 'ease-in', fill: 'forwards' });
+          animation.onfinish = () => {
+            restorePosition();
+            animation.cancel();
+          };
+        }
+      }
+      wasActive = isActive;
+      setIsComposerSticky(isActive);
+    }
+    function scheduleUpdate() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updateComposerPosition);
+    }
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+    const observer = new ResizeObserver(scheduleUpdate);
+    if (commentsAreaRef.current) observer.observe(commentsAreaRef.current);
+    if (composerRef.current) observer.observe(composerRef.current);
+    scheduleUpdate();
+    return () => {
+      cancelAnimationFrame(frame);
+      animation?.cancel();
+      observer.disconnect();
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+    };
+  }, []);
   const commentLabel = slug === 'question-posts' ? '답변' : '댓글';
   const router = useRouter();
   const postRequest = useRef(null);
@@ -136,12 +255,33 @@ export default function BoardPostDetail({ slug, postId }) {
   const acceptedAnswer = slug === 'question-posts'
     ? comments?.find((comment) => comment.commentId === post?.checkedCommentId)
     : null;
-  const [visibleCount, setVisibleCount] = useState(10);
+  const [areMiddleCommentsVisible, setAreMiddleCommentsVisible] = useState(false);
+  const displayedComments = !comments || comments.length <= 8 || areMiddleCommentsVisible
+    ? comments : [...comments.slice(0, 5), ...comments.slice(-3)];
+  useEffect(() => {
+    const id = pendingCommentScrollRef.current;
+    if (!id) return;
+    const frame = requestAnimationFrame(() => {
+      const item = document.getElementById(`community-comment-${id}`);
+      if (!item) return;
+      item.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        block: 'center',
+      });
+      pendingCommentScrollRef.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [comments, areMiddleCommentsVisible]);
   const [content, setContent] = useState('');
   const [contentError, setContentError] = useState('');
   const [editedContentError, setEditedContentError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
+  useEffect(() => {
+    if (submitMessage !== `${commentLabel}이 등록되었습니다.`) return;
+    const timer = setTimeout(() => setSubmitMessage(''), 3000);
+    return () => clearTimeout(timer);
+  }, [submitMessage, commentLabel]);
   const [commentMessage, setCommentMessage] = useState('');
   const [message, setMessage] = useState('게시글을 불러오는 중입니다.');
   useEffect(() => {
@@ -175,7 +315,7 @@ export default function BoardPostDetail({ slug, postId }) {
         const data = await listComments(BOARD_TYPES[slug], postId);
         if (isActive) {
           setComments(data);
-          setVisibleCount(10);
+          setAreMiddleCommentsVisible(false);
         }
       } catch {
         if (isActive) setCommentMessage(`${commentLabel}을 불러오지 못했습니다.`);
@@ -187,14 +327,10 @@ export default function BoardPostDetail({ slug, postId }) {
   async function refreshComments() {
     const data = await listComments(BOARD_TYPES[slug], postId);
     setComments(data);
-    setVisibleCount((previous) => Math.max(10, Math.min(previous, data.length)));
   }
 
-  function handleLoadMore() {
-    setVisibleCount((previous) => Math.min(previous + 10, comments.length));
-  }
   function handleCollapseComments() {
-    setVisibleCount(10);
+    setAreMiddleCommentsVisible(false);
     setEditingCommentId(null);
     setEditedContentError('');
     setCommentMessage('');
@@ -211,10 +347,12 @@ export default function BoardPostDetail({ slug, postId }) {
     setIsSubmitting(true);
     setSubmitMessage('');
     try {
-      await createComment(BOARD_TYPES[slug], postId, content);
+      const saved = await createComment(BOARD_TYPES[slug], postId, content);
       setContent('');
       setSubmitMessage(`${commentLabel}이 등록되었습니다.`);
-      await refreshComments();
+      const data = await listComments(BOARD_TYPES[slug], postId);
+      pendingCommentScrollRef.current = saved.commentId;
+      setComments(data);
     } catch {
       setSubmitMessage(`${commentLabel} 등록 또는 목록 갱신에 실패했습니다. 목록을 확인해 주세요.`);
     } finally {
@@ -223,12 +361,13 @@ export default function BoardPostDetail({ slug, postId }) {
   }
 
   async function handleDeletePost() {
-    if (!window.confirm('게시글을 삭제할까요?')) return;
     try {
       await deletePost(BOARD_TYPES[slug], postId);
       router.push(`/community/${slug}`);
+      return true;
     } catch {
       setSubmitMessage('게시글을 삭제하지 못했습니다. 작성 권한을 확인해 주세요.');
+      return false;
     }
   }
 
@@ -257,49 +396,66 @@ export default function BoardPostDetail({ slug, postId }) {
   }
 
   async function handleDeleteComment(commentId) {
-    if (!window.confirm(`${commentLabel}을 삭제할까요?`)) return;
     try {
       await deleteComment(commentId);
       await refreshComments();
+      return true;
     } catch {
       setSubmitMessage(`${commentLabel}을 삭제하지 못했습니다.`);
+      return false;
     }
   }
 
+  // 이전 전환은 끝내고 마지막 선택에 맞춰 패널을 순서대로 전환합니다.
+  function changePostEditing(isEditing) {
+    panelTransitionRef.current?.skipTransition();
+    if (!document.startViewTransition
+        || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setIsEditingPost(isEditing);
+      return;
+    }
+    const transition = document.startViewTransition(() => {
+      flushSync(() => setIsEditingPost(isEditing));
+    });
+    panelTransitionRef.current = transition;
+    transition.finished.finally(() => {
+      if (panelTransitionRef.current === transition) panelTransitionRef.current = null;
+    });
+  }
+
   return (
-    <ConceptPage community contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title}
+    <ConceptPage community compact contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title}
       navigation={<Link href={`/community/${slug}`}
         className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 목록으로</Link>}>
       <div className={isEditingPost ? '' : COMMUNITY_DETAIL_GRID}>
       <div className="min-w-0">
       {isEditingPost ? (
         <BoardPostForm key={`${slug}/${postId}`} slug={slug} postId={postId} embedded initialPost={post}
-          onCancel={() => setIsEditingPost(false)}
+          onCancel={() => changePostEditing(false)}
           onSaved={(values) => {
             setPost((previous) => ({ ...previous, ...values }));
-            setIsEditingPost(false);
+            changePostEditing(false);
           }} />
       ) : post ? (
         <ConceptCard>
-          <h2 className="mb-4 text-2xl font-bold leading-snug tracking-tight wrap-anywhere">
+          <h2 className="mb-3 text-2xl font-bold leading-snug tracking-tight wrap-anywhere">
             {post.title}
           </h2>
-          <div className="mb-5 flex min-h-[45px] flex-wrap items-center justify-between gap-2 border-b border-gre-border pb-4">
+          <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-gre-border pb-3">
           <p className="text-xs text-gre-muted">
             작성자: {post.authorId} · 조회: {post.viewCount} ·{' '}
-            {new Date(post.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
+            {formatCommunityDate(post.createdAt)}
+            <UpdatedTime createdAt={post.createdAt} updatedAt={post.updatedAt} />
           </p>
           {isPostAuthor && (
             <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-gre-muted">
-              <button className="py-1 hover:underline"
-                onClick={() => setIsEditingPost(true)}>수정</button>
-              <span aria-hidden="true">·</span>
-              <button className="py-1 hover:underline" onClick={handleDeletePost}>삭제</button>
+              <InlineDeleteConfirmation key={`${slug}/${postId}`} onDelete={handleDeletePost}
+                onEdit={() => changePostEditing(true)} />
             </div>
           )}
           </div>
           {slug === 'question-posts' && isPostAuthor && (
-            <p className="mb-4 flex min-h-7 items-center text-xs text-gre-muted">
+            <p className="mb-5 flex min-h-11 items-center rounded-xl bg-gre-canvas px-4 py-2 text-sm text-gre-text">
               {[
                 post.questionCategory && `분류: ${post.questionCategory}`,
                 post.questionStatus && `질문 상태: ${QUESTION_STATUS_LABELS[post.questionStatus] ?? post.questionStatus}`,
@@ -308,40 +464,40 @@ export default function BoardPostDetail({ slug, postId }) {
           )}
           {slug === 'dispute-posts' && (
               <dl aria-label="피해사례 정보"
-                className="mb-5 grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl bg-gre-canvas p-4 text-sm leading-5">
+                className="mb-5 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-xl bg-gre-canvas px-4 py-2 text-sm leading-5 @xl:grid-cols-2">
                 {[
                   ['판매자', post.merchantName],
                   ['피해 유형', post.disputeType],
                   ['구매 사이트', post.purchaseSite],
                   ['해결 상태', RESOLUTION_LABELS[post.resolutionStatus] ?? post.resolutionStatus],
-                ].filter(([, value]) => value).map(([label, value]) => (
-                  <div key={label} className="flex min-w-0 items-start gap-2">
+                ].map(([label, value]) => (
+                  <div key={label} className="grid h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2">
                     <dt className="shrink-0 font-medium">{label}:</dt>
-                    <dd className="min-w-0 wrap-anywhere">
+                    <dd className="min-w-0 truncate" title={value || undefined}>
                       {label === '해결 상태' ? (
                         <ConceptBadge tone={post.resolutionStatus === 'RESOLVED' ? 'success' : 'approval'}>
                           {value}
                         </ConceptBadge>
-                      ) : value}
+                      ) : value || '—'}
                     </dd>
                   </div>
                 ))}
               </dl>
           )}
-          <p className="mt-4 min-h-16 whitespace-pre-wrap wrap-anywhere text-sm leading-8">{post.content}</p>
+          <p className="mt-4 min-h-16 whitespace-pre-wrap wrap-anywhere text-sm leading-7 text-slate-700">{post.content}</p>
         </ConceptCard>
       ) : <p role="status">{message}</p>}
       <div className={isEditingPost ? '@4xl:w-[calc(100%-320px-1.5rem)]' : ''}>
       {acceptedAnswer && (
-        <section aria-label="채택된 답변" className="mt-4 rounded-xl rounded-tl-sm border border-gre-accent/20 bg-gre-selection/50 px-3 py-2">
+        <section aria-label="채택된 답변" className="mt-4 rounded-xl border border-emerald-200 border-l-[3px] border-l-emerald-500 bg-emerald-50/70 px-3 py-2">
+          <h3 className="mb-1 text-sm font-bold text-emerald-800"
+            title="채택된 답변은 수정·삭제할 수 없습니다.">✓ 채택된 답변</h3>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gre-muted">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 className="font-semibold text-gre-accent" title="채택된 답변은 수정·삭제할 수 없습니다.">✓ 채택된 답변</h3>
           <p>
             작성자: {acceptedAnswer.authorId} ·{' '}
-            {new Date(acceptedAnswer.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
+            {formatCommunityDate(acceptedAnswer.createdAt)}
+            <UpdatedTime createdAt={acceptedAnswer.createdAt} updatedAt={acceptedAnswer.updatedAt} />
           </p>
-          </div>
           {isPostAuthor && (
             <button className="py-1 hover:underline focus-visible:outline-2 focus-visible:outline-gre-accent"
               onClick={() => handleQuestionStatus('OPEN', null)}>채택 취소</button>
@@ -350,39 +506,25 @@ export default function BoardPostDetail({ slug, postId }) {
           <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-7">{acceptedAnswer.content}</p>
         </section>
       )}
-      <ConceptCard className="mt-6" title={comments ? `${commentLabel} ${comments.length}개` : commentLabel}>
+      <div ref={commentsAreaRef} className="mt-6">
+      <ConceptCard title={comments ? `${commentLabel} ${comments.length}개` : commentLabel}>
 
-        <form onSubmit={handleSubmit} noValidate className="mb-5 rounded-xl border border-gre-border
-          bg-gre-canvas/60 px-3 py-2 focus-within:border-gre-accent/40 focus-within:ring-2 focus-within:ring-gre-accent/10">
-          <div className="flex items-start gap-2">
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">{commentLabel} 작성</span>
-            <textarea rows={1} className="block min-h-8 w-full resize-y border-0 bg-transparent
-              py-1 text-sm leading-6 placeholder:text-gre-muted focus-visible:outline-none" value={content}
-              placeholder={`${commentLabel} 내용을 입력해 주세요.`}
-              aria-invalid={Boolean(contentError)}
-              aria-describedby={contentError ? 'comment-content-error' : undefined}
-              onChange={(event) => {
-                setContent(event.target.value);
-                if (event.target.value.trim()) setContentError('');
-              }} required disabled={isSubmitting} />
-          </label>
-          <button type="submit" className="min-h-8 shrink-0 rounded-lg bg-gre-accent px-3
-            text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2
-            focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50"
-            disabled={isSubmitting}>
-            {isSubmitting ? '등록 중' : '등록'}
-          </button>
-          </div>
-          {contentError && <p id="comment-content-error" role="alert"
-            className="mt-1 text-sm text-red-600">{contentError}</p>}
-        </form>
-        {submitMessage && <p role="status" className="mb-3 text-sm text-gre-muted">{submitMessage}</p>}
         {comments ? (
           comments.length > 0 ? (
-            <ul className="divide-y divide-gre-border border-y border-gre-border">
-              {comments.slice(0, visibleCount).map((comment) => (
-                <li key={comment.commentId} className="py-3">
+            <ul className="space-y-3">
+              {displayedComments.map((comment, index) => (
+                <Fragment key={comment.commentId}>
+                {comments.length > 8 && !areMiddleCommentsVisible && index === 5 && (
+                  <li className="py-1 text-center">
+                    <button type="button" aria-expanded={false}
+                      className="rounded-lg px-4 py-2 text-xs font-semibold text-gre-accent hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent"
+                      disabled={isSubmitting}
+                      onClick={() => setAreMiddleCommentsVisible(true)}>
+                      {`··· 중간 ${commentLabel} ${comments.length - 8}개 더보기 ···`}
+                    </button>
+                  </li>
+                )}
+                <li key={comment.commentId} id={`community-comment-${comment.commentId}`} className="scroll-mt-20">
                   <div className={`rounded-xl px-3 py-2 focus-within:ring-1 focus-within:ring-gre-accent/40 ${
                     comment.authorId === post?.authorId
                       ? 'rounded-tl-sm bg-gre-selection'
@@ -398,27 +540,25 @@ export default function BoardPostDetail({ slug, postId }) {
                         글쓴이
                       </span>
                     )}
-                    {comment.authorId === currentUserId && (
+                    {comment.authorId === currentUserId && comment.authorId !== post?.authorId && (
                       <span className="mr-1 rounded bg-gre-selection px-1.5 py-0.5 font-semibold text-gre-accent">
-                        내 댓글
+                        내 {commentLabel}
                       </span>
                     )}
                     ·{' '}
-                    {new Date(comment.createdAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
+                    {formatCommunityDate(comment.createdAt)}
+                    <UpdatedTime createdAt={comment.createdAt} updatedAt={comment.updatedAt} />
                   </p>
                   <div className="ml-auto flex shrink-0 items-center gap-3">
                   {currentUserId !== null && currentUserId === comment.authorId
                     && !(slug === 'question-posts' && post?.checkedCommentId === comment.commentId)
                     && editingCommentId !== comment.commentId && (
                       <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-gre-muted">
-                        <button className="py-1 hover:underline" onClick={() => {
+                        <InlineDeleteConfirmation onDelete={() => handleDeleteComment(comment.commentId)} onEdit={() => {
                           setEditingCommentId(comment.commentId);
                           setEditedContent(comment.content);
                           setEditedContentError('');
-                        }}>수정</button>
-                        <span aria-hidden="true">·</span>
-                        <button className="py-1 hover:underline"
-                          onClick={() => handleDeleteComment(comment.commentId)}>삭제</button>
+                        }} />
                       </div>
                     )}
                   {editingCommentId === comment.commentId && currentUserId === comment.authorId && (
@@ -476,36 +616,65 @@ export default function BoardPostDetail({ slug, postId }) {
                   )}
                   </div>
                 </li>
+                </Fragment>
               ))}
+              {comments.length > 8 && areMiddleCommentsVisible && (
+                <li className="pt-1 text-center">
+                  <button type="button" aria-expanded={true} disabled={isSubmitting}
+                    onClick={handleCollapseComments}
+                    className="rounded-lg px-4 py-2 text-xs font-semibold text-gre-accent hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent">
+                    중간 {commentLabel} 접기
+                  </button>
+                </li>
+              )}
             </ul>
           ) : <p className="py-6 text-center text-sm text-gre-muted">등록된 {commentLabel}이 없습니다.</p>
         ) : <p role="status">{commentMessage || `${commentLabel}을 불러오는 중입니다.`}</p>}
-        {comments && comments.length > 10 && (
-          <div className="mt-4 flex justify-center gap-2">
-            {visibleCount < comments.length && (
-            <button type="button" className="gre-button" disabled={isSubmitting}
-              onClick={handleLoadMore}>
-              {commentLabel} 더보기
-            </button>
-            )}
-            {visibleCount > 10 && (
-              <button type="button" className="gre-button" disabled={isSubmitting}
-                onClick={handleCollapseComments}>{commentLabel} 목록 접기</button>
-            )}
-          </div>
-        )}
         {comments && commentMessage && <p role="status" className="mt-2 text-sm">{commentMessage}</p>}
+
+        <div ref={composerSlotRef} className="mt-4">
+        <div ref={composerRef} className={`rounded-xl bg-white ${isComposerSticky
+          ? 'shadow-[0_4px_20px_rgb(41_63_135/10%)]' : ''}`}>
+        <form onSubmit={handleSubmit} noValidate className="rounded-xl border border-gre-border
+          bg-white px-3 py-2 focus-within:border-gre-accent/40 focus-within:ring-2 focus-within:ring-gre-accent/10">
+          <div className="flex items-start gap-2">
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">{commentLabel} 작성</span>
+            <textarea rows={1} className="block min-h-8 w-full resize-y border-0 bg-transparent
+              py-1 text-sm leading-6 placeholder:text-gre-muted focus-visible:outline-none" value={content}
+              placeholder={`${commentLabel} 내용을 입력해 주세요.`}
+              aria-invalid={Boolean(contentError)}
+              aria-describedby={contentError ? 'comment-content-error' : undefined}
+              onChange={(event) => {
+                setContent(event.target.value);
+                if (event.target.value.trim()) setContentError('');
+              }} required disabled={isSubmitting} />
+          </label>
+          <button type="submit" className="min-h-8 shrink-0 rounded-lg bg-gre-accent px-3
+            text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2
+            focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50"
+            disabled={isSubmitting}>
+            {isSubmitting ? '등록 중' : '등록'}
+          </button>
+          </div>
+          {contentError && <p id="comment-content-error" role="alert"
+            className="mt-1 text-sm text-red-600">{contentError}</p>}
+        </form>
+        {submitMessage && <p role="status" className="mt-2 text-sm text-gre-muted">{submitMessage}</p>}
+        </div>
+        </div>
 
       </ConceptCard>
       </div>
       </div>
+      </div>
       <div ref={relatedAnchorRef} className={isEditingPost ? 'hidden' : 'min-w-0'}>
       <aside ref={relatedPanelRef}
-        className="min-w-0 rounded-2xl shadow-[0_8px_30px_rgb(41_63_135/7%)] @4xl:fixed @4xl:w-[320px] @4xl:top-[var(--related-panel-top,16px)]
+        className="community-panel-transition min-w-0 rounded-2xl shadow-[0_8px_30px_rgb(41_63_135/7%)] @4xl:fixed @4xl:w-[320px] @4xl:top-[var(--related-panel-top,16px)]
           @4xl:max-h-[calc(100dvh-2rem)] @4xl:overflow-y-auto
           @4xl:motion-safe:translate-y-[var(--related-drift,0px)]"
         aria-label="같은 게시판의 다른 글">
-        <section className="community-panel-transition overflow-hidden rounded-2xl border border-gre-border bg-white">
+        <section className="overflow-hidden rounded-2xl border border-gre-border bg-white">
           <header className="flex h-[69px] shrink-0 items-center border-b border-gre-border bg-linear-to-br from-gre-selection to-white px-5 py-4">
             <h2 className="text-base font-bold tracking-tight">
               {slug === 'question-posts' ? '같은 분류의 질문' : slug === 'dispute-posts' ? '같은 피해 유형의 사례' : '다른 게시글'}
@@ -517,8 +686,8 @@ export default function BoardPostDetail({ slug, postId }) {
               : relatedPosts.length === 0 ? <p className="text-sm text-gre-muted">아직 다른 글이 없습니다.</p>
                 : <ul className="divide-y divide-gre-border">
                   {relatedPosts.map((item) => (
-                    <li key={item.postId} className="py-3 first:pt-0 last:pb-0">
-                      <Link className="block rounded-lg px-2 py-1.5 text-sm font-medium leading-relaxed
+                    <li key={item.postId} className="py-2.5 first:pt-0 last:pb-0">
+                      <Link className="line-clamp-2 rounded-lg px-2 py-1 text-sm font-medium leading-6
                         hover:bg-gre-selection hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent"
                         href={`/community/${slug}/detail?postId=${item.postId}`}>{item.title}</Link>
                       {(item.questionStatus || item.resolutionStatus) && (
