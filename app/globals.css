@@ -7,6 +7,30 @@
   to { opacity: 1; }
 }
 
+/* 로딩이 끝난 패널을 위에서 아래로 펼치며 표시합니다. */
+@keyframes community-content-reveal {
+  from {
+    opacity: 0;
+    translate: 0 -12px;
+    clip-path: inset(0 0 100% 0 round 16px);
+  }
+  35% { opacity: 0.45; }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    clip-path: inset(0 0 0 0 round 16px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .community-content-reveal {
+    animation: community-content-reveal 700ms ease-in-out 60ms backwards;
+  }
+  .community-content-reveal-delayed {
+    animation: community-content-reveal 700ms ease-in-out 140ms backwards;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .community-panel-transition {
     view-transition-name: community-panel;

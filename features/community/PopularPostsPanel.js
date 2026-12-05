@@ -120,7 +120,7 @@ export default function PopularPostsPanel({ slug, boardType, pageNo }) {
             {!current ? <p role="status" className="py-5 text-sm text-gre-muted">인기 글을 불러오는 중입니다.</p>
               : current.error ? <p role="alert" className="py-5 text-sm text-gre-muted">인기 글을 불러오지 못했습니다.</p>
                 : !current.posts.length ? <p className="py-5 text-sm text-gre-muted">최근 7일에 작성된 글이 없습니다.</p>
-                  : <ol className="divide-y divide-gre-border">
+                  : <ol className="community-content-reveal-delayed divide-y divide-gre-border">
                     {current.posts.map((post, index) => (
                       <li key={post.postId}>
                         <Link href={`/community/${slug}/detail?postId=${post.postId}&pageNo=${pageNo}`}

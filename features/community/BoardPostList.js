@@ -103,7 +103,7 @@ export default function BoardPostList({ slug, pageNo, searchType, keyword }) {
           <p role="status">{message}</p>
         ) : (
           <>
-            <ul className="divide-y divide-gre-border">
+            <ul className="community-content-reveal divide-y divide-gre-border">
               {result?.data.map((post) => (
                 <li key={post.postId}>
                   <Link href={`/community/${slug}/detail?postId=${post.postId}&${searchQuery(pageNo)}`}
