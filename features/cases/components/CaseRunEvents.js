@@ -11,16 +11,34 @@ const AGENT_CARDS = [
   { id: 'email-draft', label: '이메일 초안 Agent' },
 ];
 
-export default function CaseRunEvents({ runId, initialStatus = 'PENDING', initialSteps = [] }) {
+export default function CaseRunEvents(props) {
+  return <RunEventStream key={props.runId} {...props} />;
+}
+
+function RunEventStream({ runId, initialStatus = 'PENDING', initialSteps = [] }) {
   const router = useRouter();
   const [isDisconnected, setIsDisconnected] = useState(false);
   const [snapshot, setSnapshot] = useState(null);
+  const [progressMessage, setProgressMessage] = useState(null);
 
   useEffect(() => {
     if (!['PENDING', 'PROCESSING'].includes(initialStatus)) return;
     const source = new EventSource(`/api/orchestrator-runs/${encodeURIComponent(runId)}/events`);
     source.onopen = () => setIsDisconnected(false);
-    source.onerror = () => setIsDisconnected(true);
+    source.onerror = () => {
+      setIsDisconnected(true);
+      setProgressMessage(null);
+    };
+    source.addEventListener('run-progress', (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (typeof payload?.message === 'string') {
+          setProgressMessage(payload.message);
+        }
+      } catch {
+        // 잘못된 진행 메시지는 무시하고 상태 이벤트는 계속 수신한다.
+      }
+    });
     source.addEventListener('run-updated', (event) => {
       try {
         const payload = JSON.parse(event.data);
@@ -31,6 +49,7 @@ export default function CaseRunEvents({ runId, initialStatus = 'PENDING', initia
             ? previous?.steps : payload.steps,
         }));
         if (['COMPLETED', 'FAILED', 'CANCELLED'].includes(payload.status)) {
+          setProgressMessage(null);
           source.close();
           router.refresh();
         }
@@ -53,6 +72,9 @@ export default function CaseRunEvents({ runId, initialStatus = 'PENDING', initia
   const steps = (isInitialTerminal || isDisconnected ? initialSteps : snapshot?.steps)
     ?? initialSteps ?? [];
   const status = isInitialTerminal || isDisconnected ? initialStatus : snapshot?.status ?? initialStatus;
+  const activeMessage = !isDisconnected && ['PENDING', 'PROCESSING'].includes(status)
+    ? progressMessage ?? (status === 'PROCESSING' ? '사건 분석을 진행하고 있어요.' : null)
+    : null;
   const stepStatuses = {
     PENDING: '대기 중',
     PROCESSING: '진행 중',
@@ -104,6 +126,11 @@ export default function CaseRunEvents({ runId, initialStatus = 'PENDING', initia
             );
           })}
         </ul>
+      {activeMessage && (
+        <p role="status" className="text-sm text-gre-muted">
+          {activeMessage}
+        </p>
+      )}
       {isDisconnected && (
         <p role="status" className="text-gre-muted">
           실시간 연결을 확인하고 있어요. 연결이 복구되면 상태를 다시 조회합니다.
