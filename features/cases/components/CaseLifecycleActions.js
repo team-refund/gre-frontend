@@ -99,8 +99,8 @@ export default function CaseLifecycleActions({ caseId, status, messageId, nextAc
               환불받았어요
             </button>
             <button type="button" className="gre-button" disabled={busy}
-              onClick={() => submit('refund-confirmation', { refunded: false }, '미환불 상태를 기록했어요.')}>
-              아직 환불받지 못했어요
+              onClick={() => submit('refund-confirmation', { refunded: false }, '환불 확인 메일 초안을 준비했어요.')}>
+              미환불 확인 메일 초안 만들기
             </button>
           </>
         )}
@@ -141,13 +141,15 @@ export default function CaseLifecycleActions({ caseId, status, messageId, nextAc
               </table>
             </div>
           ) : <p className="text-sm text-gre-muted">판매자에게 받은 메일을 찾지 못했어요.</p>}
-          <nav className="flex items-center gap-2" aria-label="답신 검색 페이지">
-            <button type="button" className="gre-button" disabled={busy || replyCandidates.tokens.length === 1}
-              onClick={() => searchReplies(replyCandidates.tokens.slice(0, -1))}>이전</button>
-            <span aria-current="page" className="text-sm">{replyCandidates.tokens.length} 페이지</span>
-            <button type="button" className="gre-button" disabled={busy || !replyCandidates.nextPageToken}
-              onClick={() => searchReplies([...replyCandidates.tokens, replyCandidates.nextPageToken])}>다음</button>
-          </nav>
+          {(replyCandidates.tokens.length > 1 || replyCandidates.nextPageToken) && (
+            <nav className="flex items-center gap-2" aria-label="답신 검색 페이지">
+              <button type="button" className="gre-button" disabled={busy || replyCandidates.tokens.length === 1}
+                onClick={() => searchReplies(replyCandidates.tokens.slice(0, -1))}>이전</button>
+              <span aria-current="page" className="text-sm">{replyCandidates.tokens.length} 페이지</span>
+              <button type="button" className="gre-button" disabled={busy || !replyCandidates.nextPageToken}
+                onClick={() => searchReplies([...replyCandidates.tokens, replyCandidates.nextPageToken])}>다음</button>
+            </nav>
+          )}
         </div>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}

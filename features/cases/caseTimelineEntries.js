@@ -52,6 +52,7 @@ export function buildTimelineEntries(caseDetail, messages, previousMessages, pag
       .includes(item.status) && label !== '미환불 확인';
     return {
       status: item.status,
+      category: getHistoryCategory(item.status, label, item.description),
       label,
       date: item.createdAt,
       historyId: item.id,
@@ -59,17 +60,28 @@ export function buildTimelineEntries(caseDetail, messages, previousMessages, pag
     };
   });
   for (const milestone of getCaseMilestones(caseDetail)) {
-    if (!records.some((record) => record.status === milestone.status)) records.push(milestone);
+    if (!records.some((record) => record.status === milestone.status)) {
+      records.push({ ...milestone, category: 'user' });
+    }
   }
   const milestones = records.filter(({ date }) => {
     const timestamp = timelineTimestamp(date);
     return timestamp >= lowerBound && timestamp < upperBound;
   });
-  const emails = items.map((message) => ({ date: message.sentOrReceivedAt, message }));
+  const emails = items.map((message) => ({ date: message.sentOrReceivedAt, message, category: 'email' }));
   return [...emails, ...milestones].sort((left, right) => {
     const a = timelineTimestamp(left.date);
     const b = timelineTimestamp(right.date);
     if (a === b) return 0;
     return a > b ? -1 : 1;
   });
+}
+
+function getHistoryCategory(status, label, description) {
+  if (['REGISTERED', 'RESOLVED', 'CLOSED', 'WAITING_SEND'].includes(status)
+    || label === '미환불 확인'
+    || description === '추가 정보와 증빙이 제출되어 분석을 요청했습니다.'
+    || description === '분석 재실행을 요청했습니다.') return 'user';
+  if (['ANALYZING', 'NEED_USER_INFO', 'WAITING_APPROVAL'].includes(status)) return 'ai';
+  return 'status';
 }

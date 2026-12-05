@@ -60,17 +60,19 @@ export default async function CaseDetailPage({ searchParams }) {
               </p>
             </div>
           </ConceptCard>
-          <CaseStatusActionBar caseId={id} status={data.status}
-            emailDrafts={data.emailDrafts}
-            nextAction={(runResult.data ?? data.latestRun)?.nextAction} />
-          <CaseDetailActivity
-            caseId={id}
-            status={data.status}
-            latestRun={runResult.data ?? data.latestRun}
-            runErrorMessage={runResult.errorMessage}
-            interactions={interactions}
-            evidences={evidences}
-          />
+          <ConceptCard className="mb-6 bg-gre-selection">
+            <CaseStatusActionBar caseId={id} status={data.status}
+              emailDrafts={data.emailDrafts}
+              nextAction={(runResult.data ?? data.latestRun)?.nextAction} />
+            <CaseDetailActivity
+              caseId={id}
+              status={data.status}
+              latestRun={runResult.data ?? data.latestRun}
+              runErrorMessage={runResult.errorMessage}
+              interactions={interactions}
+              evidences={evidences}
+            />
+          </ConceptCard>
           <div className="grid items-stretch gap-6 @3xl:grid-cols-2">
             <section className="gre-card flex flex-col" aria-label="사건 타임라인">
               {recentChanges.length > 0 ? (
