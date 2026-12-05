@@ -1,7 +1,7 @@
 import { proxyError, relayBackendResponse, requestBackend } from '@/lib/api/sessionProxy';
 
 const EMAIL_DRAFT_ROUTES = {
-  GET: new Set(['', 'send-attempts', 'reply-threads']),
+  GET: new Set(['', 'send-attempts', 'reply-threads', 'messages']),
   PUT: new Set(['']),
   POST: new Set(['approve', 'reopen', 'send', 'messages', 'translation']),
 };

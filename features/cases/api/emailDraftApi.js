@@ -59,6 +59,11 @@ export async function translateEmailDraft(draftId, draft, signal) {
   return data;
 }
 
+export async function getEmailDraftMessages(draftId, signal) {
+  const { data } = await httpClient(`/api/email-drafts/${draftId}/messages`, { signal });
+  return data;
+}
+
 export async function requestEmailDraftRevision(draftId, revision, { onDelta, signal } = {}) {
   const response = await fetch(`/api/email-drafts/${draftId}/messages`, {
     method: 'POST',

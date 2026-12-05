@@ -25,11 +25,11 @@ export function useEmailDraftTranslation(draftId) {
     activeRequest.current?.abort();
     const controller = new AbortController();
     activeRequest.current = controller;
-    openSource.current = keepOpen ? { subject, body } : null;
+    openSource.current = { subject, body };
     setPreview((current) => ({
       subject,
       body,
-      isOpen: keepOpen,
+      isOpen: true,
       isLoading: true,
       translation: keepOpen ? current?.translation : undefined,
     }));
@@ -47,7 +47,7 @@ export function useEmailDraftTranslation(draftId) {
         setPreview({
           subject,
           body,
-          isOpen: keepOpen,
+          isOpen: true,
           error: '번역을 불러오지 못했어요. 다시 시도해 주세요.',
         });
       }

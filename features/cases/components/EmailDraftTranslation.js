@@ -16,9 +16,9 @@ export default function EmailDraftTranslation({ subject, body, preview, onTransl
   }
 
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid min-w-0">
       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-        {currentPreview?.error && (
+        {!isVisible && currentPreview?.error && (
           <p role="alert" className="text-xs text-red-700">{currentPreview.error}</p>
         )}
         <span role="status" className="sr-only">{isLoading ? '한국어 번역 중' : ''}</span>
@@ -31,28 +31,39 @@ export default function EmailDraftTranslation({ subject, body, preview, onTransl
           {isLoading ? '번역 중…' : isVisible ? '한국어 번역 접기' : '한국어 번역 보기'}
         </button>
       </div>
-      <div id={previewId} hidden={!isVisible}>
-        {isVisible && (
-          <aside aria-label="참고용 한국어 번역" aria-busy={isLoading}
-            className="max-h-56 overflow-y-auto wrap-anywhere rounded-md border border-gre-border
-              bg-gre-canvas px-3 py-2.5 text-sm leading-relaxed">
-            <p className="text-xs text-gre-muted">
-              {isLoading ? '새 번역을 불러오는 중…' : '참고용 번역'}
-            </p>
-            {translation && (
-              <>
-                <p className="mt-1 font-medium">{translation.subject}</p>
-                <p className="mt-2 whitespace-pre-wrap">{translation.body}</p>
-              </>
-            )}
-            {currentPreview.error && (
-              <button type="button" className="mt-1 text-xs underline underline-offset-4"
-                onClick={() => onTranslate(subject, body, { keepOpen: true })}>
-                번역 다시 시도
-              </button>
-            )}
-          </aside>
-        )}
+      <div id={previewId} aria-hidden={!isVisible} inert={!isVisible}
+        className={`grid transition-[grid-template-rows] duration-[160ms] ease-out
+          motion-reduce:transition-none ${isVisible
+            ? 'grid-rows-[1fr]'
+            : 'grid-rows-[0fr]'}`}>
+        <div className="min-h-0 overflow-hidden">
+          {currentPreview && (isVisible || translation) && (
+            <aside aria-label="참고용 한국어 번역" aria-busy={isLoading}
+              className="mt-2 max-h-56 overflow-y-auto wrap-anywhere rounded-md border
+                border-gre-border bg-gre-canvas px-3 py-2.5 text-sm leading-relaxed">
+              <p role={currentPreview.error ? 'alert' : undefined} className="text-xs text-gre-muted">
+                {isLoading ? '한국어로 번역 중…' : currentPreview.error || '참고용 번역'}
+              </p>
+              <div className={`grid transition-[grid-template-rows] duration-[180ms] ease-out
+                motion-reduce:transition-none ${translation ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                <div className="min-h-0 overflow-hidden">
+                  {translation && (
+                    <>
+                      <p className="mt-1 font-medium">{translation.subject}</p>
+                      <p className="mt-2 whitespace-pre-wrap">{translation.body}</p>
+                    </>
+                  )}
+                </div>
+              </div>
+              {currentPreview.error && (
+                <button type="button" className="mt-1 text-xs underline underline-offset-4"
+                  onClick={() => onTranslate(subject, body, { keepOpen: true })}>
+                  번역 다시 시도
+                </button>
+              )}
+            </aside>
+          )}
+        </div>
       </div>
     </div>
   );
