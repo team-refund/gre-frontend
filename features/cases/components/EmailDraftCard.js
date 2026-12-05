@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { ConceptCard } from '@/components/ui/ConceptLayout';
 
 export default function EmailDraftCard({
-  title, headerAction, children, collapsible = false, defaultExpanded = false,
+  title, headerAction, children, collapsible = false, defaultExpanded = false, className = '',
 }) {
   const bodyId = useId();
   const [isExpanded, setExpanded] = useState(defaultExpanded);
@@ -21,7 +21,7 @@ export default function EmailDraftCard({
   }
 
   return (
-    <ConceptCard className="border-gre-accent/45!">
+    <ConceptCard className={`border-gre-accent/45! ${className}`}>
       <div className={`relative -mx-6 -mt-6 flex flex-wrap items-center gap-x-2 gap-y-1
         rounded-t-[14px] border-b bg-gre-accent/15
         ${isCollapsed ? 'rounded-b-[14px] border-transparent' : 'border-gre-accent/20'}
