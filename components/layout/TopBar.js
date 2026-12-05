@@ -22,7 +22,7 @@ export default function TopBar({
 
   return (
     <header
-      className="flex h-[54px] shrink-0 items-center justify-between gap-4
+      className="sticky top-0 z-20 flex h-[54px] shrink-0 items-center justify-between gap-4
         bg-white px-2 @sm:px-4 @4xl:px-12"
     >
       <div className="flex min-w-0 items-center gap-2">
