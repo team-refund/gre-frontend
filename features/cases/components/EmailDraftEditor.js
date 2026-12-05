@@ -6,9 +6,9 @@ import { useRouter } from 'next/navigation';
 
 import { ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import { gmailErrorMessage } from '@/features/gmail/api/gmailApi';
-import CaseEvidencePhoto from './CaseEvidencePhoto';
 import DraftActionIcon from './DraftActionIcon';
 import './draft-evidence-select.css';
+import EmailDraftAttachmentPhoto from './EmailDraftAttachmentPhoto';
 import EmailDraftCard from './EmailDraftCard';
 import EmailDraftHistory from './EmailDraftHistory';
 import EmailDraftTranslation from './EmailDraftTranslation';
@@ -712,7 +712,7 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
               </div>
             </EmailDraftCard>
             {canEdit && (
-              <EmailDraftCard title="AI와 이메일 다듬기"
+              <EmailDraftCard title="AI 초안 다듬기" collapsible defaultExpanded
                 headerAction={<EmailDraftHistory draftId={draftId} revisionId={revisionId} />}>
                 <div>
                   <label className="gre-label">수정할 내용을 입력하세요.
@@ -791,8 +791,8 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
           </button>
         </div>
         {previewAttachment && draft && (
-          <CaseEvidencePhoto key={previewAttachment.id} caseId={draft.caseId} isDetail showLoading
-            evidence={{ id: previewAttachment.id, filename: previewAttachment.originalFilename }} />
+          <EmailDraftAttachmentPhoto key={previewAttachment.id} caseId={draft.caseId}
+            evidenceId={previewAttachment.id} filename={previewAttachment.originalFilename} />
         )}
       </dialog>
     </ConceptPage>

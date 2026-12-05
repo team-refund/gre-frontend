@@ -12,9 +12,11 @@ export default function EmailDraftHistory({ draftId, revisionId }) {
   const [isPinned, setPinned] = useState(false);
   const isOpen = isHovered || isPinned;
   const [history, setHistory] = useState(null);
+  const [hasOpened, setHasOpened] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!hasOpened) return;
     const controller = new AbortController();
 
     getEmailDraftMessages(draftId, controller.signal)
@@ -26,7 +28,7 @@ export default function EmailDraftHistory({ draftId, revisionId }) {
       });
 
     return () => controller.abort();
-  }, [draftId, isOpen, revisionId]);
+  }, [draftId, hasOpened, revisionId, retryCount]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -38,6 +40,7 @@ export default function EmailDraftHistory({ draftId, revisionId }) {
   function handlePointerEnter(event) {
     if (event.pointerType !== 'mouse') return;
     window.clearTimeout(closeTimer.current);
+    setHasOpened(true);
     setHovered(true);
   }
 
@@ -64,21 +67,25 @@ export default function EmailDraftHistory({ draftId, revisionId }) {
       <button ref={triggerRef} type="button" aria-expanded={isOpen} aria-controls={panelId}
         onClick={() => {
           if (isPinned) closeHistory();
-          else setPinned(true);
+          else {
+            setHasOpened(true);
+            setPinned(true);
+          }
         }}
         className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium
           text-gre-muted hover:text-gre-accent
           aria-expanded:text-gre-accent
           focus-visible:outline-2 focus-visible:outline-gre-accent">
-        수정 이력
-        <span aria-hidden="true" className={`size-1.5 border-r border-b border-current
-          ${isOpen ? '-rotate-135' : 'rotate-45'}`} />
+        다듬기 내역
       </button>
-      <section id={panelId} hidden={!isOpen} aria-label="이메일 수정 이력"
-        className="absolute inset-x-2 top-full z-30 -mt-1 rounded-xl border border-gre-border
-          bg-gre-canvas p-3 text-sm shadow-lg">
+      <section id={panelId} aria-hidden={!isOpen} inert={!isOpen} aria-label="이메일 다듬기 내역"
+        className={`absolute inset-x-2 top-full z-30 -mt-1 rounded-xl border border-gre-border
+          bg-gre-canvas p-3 text-sm shadow-lg transition-[opacity,translate,visibility]
+          duration-[160ms] ease-out motion-reduce:transition-none ${isOpen
+            ? 'visible translate-y-0 opacity-100'
+            : 'invisible pointer-events-none -translate-y-1 opacity-0'}`}>
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="font-semibold">수정 이력</h3>
+          <h3 className="font-semibold">다듬기 내역</h3>
           <button type="button" onClick={closeHistory}
             className="rounded px-2 py-1 text-xs text-gre-muted hover:text-gre-text
               focus-visible:outline-2 focus-visible:outline-gre-accent">
@@ -86,9 +93,19 @@ export default function EmailDraftHistory({ draftId, revisionId }) {
           </button>
         </div>
         <div ref={listRef} className="max-h-[min(18rem,40dvh)] overflow-y-auto overscroll-contain">
-          {!history && <p role="status">수정 이력을 불러오는 중이에요.</p>}
-          {history?.error && <p role="alert">수정 이력을 불러오지 못했어요.</p>}
-          {history?.messages?.length === 0 && <p>아직 수정 이력이 없어요.</p>}
+          {!history && <p role="status">다듬기 내역을 불러오는 중이에요.</p>}
+          {history?.error && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="alert">다듬기 내역을 불러오지 못했어요.</p>
+              <button type="button"
+                onClick={() => { setHistory(null); setRetryCount((count) => count + 1); }}
+                className="rounded px-2 py-1 text-xs text-gre-accent hover:underline
+                  focus-visible:outline-2 focus-visible:outline-gre-accent">
+                다시 시도
+              </button>
+            </div>
+          )}
+          {history?.messages?.length === 0 && <p>아직 다듬기 내역이 없어요.</p>}
           {history?.messages?.length > 0 && (
             <ol className="grid gap-3 p-1">
               {history.messages.map((message) => {

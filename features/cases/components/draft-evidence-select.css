@@ -53,3 +53,23 @@
     outline-offset: -2px;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    .gre-draft-evidence-select:open::picker(select) {
+      animation: gre-draft-evidence-picker-in 150ms ease-out;
+    }
+  }
+}
+
+@keyframes gre-draft-evidence-picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
