@@ -75,6 +75,7 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
   const canRetrySend = hasSendFailed && Number.isInteger(attempt.attemptCount);
   const canSend = (draft?.status === 'FINALIZED' || (simulateSendFailure && Boolean(draft)))
     && (!attempt || canRetrySend) && !isSendUnconfirmed;
+  const showReplyThreads = canSend && !simulateSendFailure;
   const replyThreadId = selectedReplyThread?.threadId;
   const isLoadingReplyThreads = !simulateSendFailure && replyThreads === null && !replyThreadsError;
 
@@ -515,79 +516,87 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
                       value={draft.body ?? ''} onChange={handleChange} />
                   </label>
                 </fieldset>
-                <EmailDraftTranslation subject={draft.subject} body={draft.body}
-                  preview={preview} onTranslate={requestTranslation}
-                  onToggle={setTranslationOpen} />
-                {canSend && !simulateSendFailure && (
-                  <div className="border-t border-gre-border pt-3 text-sm">
-                    <button type="button" aria-controls={replyThreadsId} aria-expanded={areReplyThreadsOpen}
-                      onClick={() => setReplyThreadsOpen((open) => !open)}
-                      className="flex items-center gap-2 rounded-sm py-1 text-gre-muted hover:text-gre-text
-                        focus-visible:outline-2 focus-visible:outline-gre-accent">
-                      <span aria-hidden="true"
-                        className={`size-1.5 border-r border-b border-current transition-transform
-                          duration-[160ms] ease-out motion-reduce:transition-none
-                          ${areReplyThreadsOpen ? 'rotate-45' : '-rotate-45'}`} />
-                      기존 Gmail 대화에 답장
-                    </button>
-                    <div id={replyThreadsId} aria-hidden={!areReplyThreadsOpen} inert={!areReplyThreadsOpen}
-                      className={`grid transition-[grid-template-rows] duration-[160ms] ease-out
-                        motion-reduce:transition-none ${areReplyThreadsOpen
-                          ? 'grid-rows-[1fr]'
-                          : 'grid-rows-[0fr]'}`}>
-                      <div className="min-h-0 overflow-hidden">
-                        <div className="pt-3">
-                          {replyThreads?.items.length > 0 && (
-                            <ul className="divide-y divide-gre-border/70">
-                              {replyThreads.items.map((thread) => (
-                                <li key={thread.threadId}>
-                                  <button type="button" disabled={Boolean(action)}
-                                    aria-pressed={replyThreadId === thread.threadId}
-                                    onClick={() => setSelectedReplyThread(
-                                      replyThreadId === thread.threadId ? null : thread,
-                                    )}
-                                    className={`flex w-full items-center gap-3 px-1 py-3
-                                      text-left hover:text-gre-accent focus-visible:outline-2
-                                      focus-visible:outline-gre-accent disabled:opacity-50
-                                      ${replyThreadId === thread.threadId ? 'text-gre-accent' : ''}`}>
-                                    <span className="min-w-0 flex-1">
-                                      <span className="block font-medium wrap-anywhere">
-                                        {thread.subject || '제목 없는 대화'}
-                                      </span>
-                                      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gre-muted">
-                                        <span className="wrap-anywhere">{thread.sender || '발신자 미상'}</span>
-                                        <time dateTime={thread.occurredAt ?? undefined}>
-                                          {formatTimelineDate(thread.occurredAt)}
-                                        </time>
-                                      </span>
-                                    </span>
-                                    <span aria-hidden="true" className="shrink-0 text-gre-accent">
-                                      {replyThreadId === thread.threadId ? '✓ 선택됨' : ''}
-                                    </span>
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          {replyThreads?.items.length === 0 && <p className="text-sm text-gre-muted">표시할 대화가 없어요.</p>}
-                          {(replyPage > 0 || replyThreads?.hasNext) && (
-                            <nav className="mt-2 flex items-center gap-2" aria-label="이메일 대화 페이지">
-                              <button type="button" className="gre-button"
-                                disabled={Boolean(action) || isLoadingReplyThreads || replyPage === 0}
-                                onClick={() => changeReplyPage(replyPage - 1)}>이전</button>
-                              <span aria-current="page" className="text-sm">{replyPage + 1} 페이지</span>
-                              <button type="button" className="gre-button"
-                                disabled={Boolean(action) || isLoadingReplyThreads || !replyThreads?.hasNext}
-                                onClick={() => changeReplyPage(replyPage + 1)}>다음</button>
-                            </nav>
-                          )}
-                          {isLoadingReplyThreads && <p role="status">기존 대화를 불러오는 중이에요.</p>}
-                          {replyThreadsError && <p role="alert">{replyThreadsError}</p>}
+                <div className="min-w-0">
+                  <EmailDraftTranslation subject={draft.subject} body={draft.body}
+                    preview={preview} onTranslate={requestTranslation}
+                    onToggle={setTranslationOpen} />
+                  <div inert={!showReplyThreads}
+                    className={`transition-[grid-template-rows,opacity,display] transition-discrete
+                      ease-out motion-reduce:transition-none ${showReplyThreads
+                        ? 'grid grid-rows-[1fr] opacity-100 duration-200 starting:grid-rows-[0fr] starting:opacity-0'
+                        : 'hidden grid-rows-[0fr] opacity-0 duration-[200ms,120ms,200ms]'}`}>
+                    <div className="min-h-0 overflow-hidden">
+                      <div className="mt-4 border-t border-gre-border pt-3 text-sm">
+                        <button type="button" aria-controls={replyThreadsId} aria-expanded={areReplyThreadsOpen}
+                          onClick={() => setReplyThreadsOpen((open) => !open)}
+                          className="flex items-center gap-2 rounded-sm py-1 text-gre-muted hover:text-gre-text
+                            focus-visible:outline-2 focus-visible:outline-gre-accent">
+                          <span aria-hidden="true"
+                            className={`size-1.5 border-r border-b border-current transition-transform
+                              duration-[160ms] ease-out motion-reduce:transition-none
+                              ${areReplyThreadsOpen ? 'rotate-45' : '-rotate-45'}`} />
+                          기존 Gmail 대화에 답장
+                        </button>
+                        <div id={replyThreadsId} aria-hidden={!areReplyThreadsOpen} inert={!areReplyThreadsOpen}
+                          className={`grid transition-[grid-template-rows] duration-[160ms] ease-out
+                            motion-reduce:transition-none ${areReplyThreadsOpen
+                              ? 'grid-rows-[1fr]'
+                              : 'grid-rows-[0fr]'}`}>
+                          <div className="min-h-0 overflow-hidden">
+                            <div className="pt-3">
+                              {replyThreads?.items.length > 0 && (
+                                <ul className="divide-y divide-gre-border/70">
+                                  {replyThreads.items.map((thread) => (
+                                    <li key={thread.threadId}>
+                                      <button type="button" disabled={Boolean(action)}
+                                        aria-pressed={replyThreadId === thread.threadId}
+                                        onClick={() => setSelectedReplyThread(
+                                          replyThreadId === thread.threadId ? null : thread,
+                                        )}
+                                        className={`flex w-full items-center gap-3 px-1 py-3
+                                          text-left hover:text-gre-accent focus-visible:outline-2
+                                          focus-visible:outline-gre-accent disabled:opacity-50
+                                          ${replyThreadId === thread.threadId ? 'text-gre-accent' : ''}`}>
+                                        <span className="min-w-0 flex-1">
+                                          <span className="block font-medium wrap-anywhere">
+                                            {thread.subject || '제목 없는 대화'}
+                                          </span>
+                                          <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gre-muted">
+                                            <span className="wrap-anywhere">{thread.sender || '발신자 미상'}</span>
+                                            <time dateTime={thread.occurredAt ?? undefined}>
+                                              {formatTimelineDate(thread.occurredAt)}
+                                            </time>
+                                          </span>
+                                        </span>
+                                        <span aria-hidden="true" className="shrink-0 text-gre-accent">
+                                          {replyThreadId === thread.threadId ? '✓ 선택됨' : ''}
+                                        </span>
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              {replyThreads?.items.length === 0 && <p className="text-sm text-gre-muted">표시할 대화가 없어요.</p>}
+                              {(replyPage > 0 || replyThreads?.hasNext) && (
+                                <nav className="mt-2 flex items-center gap-2" aria-label="이메일 대화 페이지">
+                                  <button type="button" className="gre-button"
+                                    disabled={Boolean(action) || isLoadingReplyThreads || replyPage === 0}
+                                    onClick={() => changeReplyPage(replyPage - 1)}>이전</button>
+                                  <span aria-current="page" className="text-sm">{replyPage + 1} 페이지</span>
+                                  <button type="button" className="gre-button"
+                                    disabled={Boolean(action) || isLoadingReplyThreads || !replyThreads?.hasNext}
+                                    onClick={() => changeReplyPage(replyPage + 1)}>다음</button>
+                                </nav>
+                              )}
+                              {isLoadingReplyThreads && <p role="status">기존 대화를 불러오는 중이에요.</p>}
+                              {replyThreadsError && <p role="alert">{replyThreadsError}</p>}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                )}
+                </div>
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gre-border pt-3">
                     <Link href="/me" className="mr-auto text-sm text-gre-muted underline underline-offset-4">
                       Gmail 연결 관리
@@ -711,9 +720,12 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
                 )}
               </div>
             </EmailDraftCard>
-            {canEdit && (
+            <div inert={!canEdit}
+              className={`min-w-0 transition-[opacity,display] transition-discrete duration-200
+                ease-out motion-reduce:transition-none @min-[640px]:sticky
+                @min-[640px]:top-[var(--email-draft-sticky-top)]
+                ${canEdit ? 'block opacity-100 starting:opacity-0' : 'hidden opacity-0'}`}>
               <EmailDraftCard title="AI 초안 다듬기" collapsible defaultExpanded
-                className="@min-[640px]:sticky @min-[640px]:top-[var(--email-draft-sticky-top)]"
                 headerAction={<EmailDraftHistory draftId={draftId} revisionId={revisionId} />}>
                 <div>
                   <label className="gre-label">수정할 내용을 입력하세요.
@@ -750,14 +762,16 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
                         AI 수정 되돌리기
                       </button>
                     )}
+                    {revisionError && (
+                      <p role="alert" className="min-w-0 text-right text-sm text-red-700 wrap-anywhere">
+                        {revisionError}
+                      </p>
+                    )}
                     <DraftActionIcon action="revise" onClick={handleRevisionSubmit}
                       disabled={Boolean(action) || !canRevise || !instructions.trim()}
                       label={action === 'revise' ? '초안 수정 중…' : '수정 요청 보내기'} />
                   </div>
-                  {revisionError && (
-                    <p role="alert" className="mt-2 text-sm text-red-700">{revisionError}</p>
-                  )}
-                  {!canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
+                  {canEdit && !canRevise && <p className="mt-3 text-sm">제목과 본문을 입력해 주세요.</p>}
                 </div>
                 {assistantMessage && (
                   <div className="mt-3 rounded-xl border border-gre-accent/30 bg-gre-selection p-4 text-sm wrap-anywhere" role="status">
@@ -766,7 +780,7 @@ export default function EmailDraftEditor({ draftId, simulateSendFailure = false 
                   </div>
                 )}
               </EmailDraftCard>
-            )}
+            </div>
           </div>
         )}
       </div>
