@@ -15,6 +15,8 @@ export async function GET(request, { params }) {
     apiBaseUrl,
   );
   backendUrl.searchParams.set('pageNo', pageNo);
+  backendUrl.searchParams.set('searchType', request.nextUrl.searchParams.get('searchType') ?? 'content');
+  backendUrl.searchParams.set('keyword', request.nextUrl.searchParams.get('keyword') ?? '');
 
   try {
     const response = await axios.get(backendUrl.href, {

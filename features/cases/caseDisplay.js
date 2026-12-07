@@ -14,6 +14,10 @@ export function getCaseStatusLabel(status) {
   return Object.hasOwn(STATUS_LABELS, status) ? STATUS_LABELS[status] : '상태 확인 필요';
 }
 
+export function hasCaseLifecycleActions(status) {
+  return ['IN_PROGRESS', 'WAITING_REFUND', 'RESOLVED'].includes(status);
+}
+
 export function toCaseListItem(item) {
   const isFinished = item.status === 'CLOSED' || item.status === 'RESOLVED';
   return {

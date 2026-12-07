@@ -1,3 +1,4 @@
+import { HOME_CONTENT_CLASS } from '@/features/home/homeLayout';
 import Link from 'next/link';
 
 const PROCESS_STEPS = ['사건 등록', 'AI 분석', '이메일 대응', '환불 확인'];
@@ -74,7 +75,7 @@ const FEATURES = [
 
 export default function HomeOverview() {
   return (
-    <div className="mx-auto max-w-[1208px] px-4 pt-12 pb-9 @2xl:px-8 @4xl:px-16 @4xl:pt-14">
+    <div className={`${HOME_CONTENT_CLASS} pt-12 pb-9 @4xl:pt-14`}>
       <section aria-labelledby="about-heading">
         <p className="text-xs font-semibold text-gre-accent">ABOUT GRE</p>
         <h2 id="about-heading" className="mt-3 text-4xl leading-tight font-bold @3xl:text-5xl">
@@ -153,7 +154,7 @@ export default function HomeOverview() {
       </section>
 
       <section className="mt-8 rounded-xl bg-gre-accent px-6 py-7 text-white @3xl:px-9">
-        <p aria-hidden="true" className="text-[34px] leading-none font-black">
+        <p aria-hidden="true" className="font-gre-logo text-[34px] leading-none font-black">
           GRE<span className="ml-1 inline-block size-2 rounded-full bg-gre-brand-dot align-top" />
         </p>
         <h2 className="mt-3 text-2xl font-bold @3xl:text-3xl">해외 직구 환불, 이제 GRE와 함께하세요.</h2>

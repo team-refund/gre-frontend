@@ -1,0 +1,29 @@
+@layer components {
+  .gre-case-detail {
+    --gre-card-title-size: 1.375rem;
+    --gre-subsection-title-size: 1.25rem;
+    --gre-control-font-size: 1rem;
+    --gre-button-min-height: 2.875rem;
+    --gre-case-info-font-size: 1rem;
+    --gre-case-requirement-font-size: 1rem;
+    font-size: 1.125rem;
+    line-height: 2rem;
+  }
+
+  .gre-case-action-buttons {
+    --gre-control-font-size: 0.875rem;
+    --gre-button-min-height: 2.25rem;
+  }
+
+  .gre-case-info {
+    font-size: var(--gre-case-info-font-size);
+    line-height: 1.75;
+  }
+
+  .gre-case-requirement {
+    font-size: var(--gre-case-requirement-font-size);
+    line-height: 1.75;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

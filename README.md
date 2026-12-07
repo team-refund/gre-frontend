@@ -25,6 +25,8 @@ npm run build
 npm run start
 ```
 
+Set `TEST_LOGIN_ENABLED=true` in `.env.local` to enable test login in a local production build.
+
 `start`는 빌드 후 프로덕션 서버를 실행한다. 빌드와 ESLint는 별도 실행한다.
 
 GitHub Actions의 `GRE Frontend CI`는 `dev`·`main` 대상 PR과 해당 브랜치 push에서 실행된다. 프론트엔드 저장소의 `.github/workflows/gre-frontend-ci.yml`이 Node.js 24로 `npm ci`, `npm run lint`, `npm run build`를 실행한다. 현재 CI에 필요한 API 주소나 GitHub Secret은 없다.

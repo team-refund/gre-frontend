@@ -12,11 +12,30 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png'];
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 const MAX_TOTAL_PHOTO_SIZE = 50 * 1024 * 1024;
 
+const REQUIRED_MESSAGES = {
+  seller: '판매자 이름을 입력해 주세요.',
+  merchantEmail: '판매자 이메일을 입력해 주세요.',
+  site: '구매 사이트를 입력해 주세요.',
+  orderNumber: '주문번호를 입력해 주세요.',
+  date: '구매일을 입력해 주세요.',
+  amount: '결제금액을 입력해 주세요.',
+  description: '사건 설명 및 요청사항을 입력해 주세요.',
+};
+
+function getFieldError(field) {
+  if (field.validity.badInput) return field.validationMessage;
+  if (!field.value.trim()) return REQUIRED_MESSAGES[field.name];
+  return field.validity.valid ? '' : field.validationMessage;
+}
+
 const TYPES = [
-  ['REFUND_DELAY', '환불 지연'],
-  ['REFUND_NOT_PROCESSED', '환불 미처리'],
-  ['DUPLICATE_CHARGE', '중복 결제'],
-  ['PAYMENT_CORRECTION', '결제 정정'],
+  ['REFUND_DELAY', '환불 지연·미처리'],
+  ['PAYMENT_ERROR', '결제 오류'],
+  ['DELIVERY_ISSUE', '미배송·배송 지연'],
+  ['PRODUCT_DAMAGED', '상품 불량·파손'],
+  ['WRONG_PRODUCT', '상품 설명과 다름·오배송'],
+  ['REFUND_REFUSED', '반품·환불 거절'],
+  ['OTHER', '기타'],
 ];
 
 export default function CaseRegistration() {
@@ -27,6 +46,7 @@ export default function CaseRegistration() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResultUnknown, setIsResultUnknown] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const [photos, setPhotos] = useState(() =>
     Array.from(draft?.files ?? []).map((file, index) => ({
       id: 'initial-' + index, file,
@@ -48,8 +68,45 @@ export default function CaseRegistration() {
     setPhotos((previous) => previous.filter((photo) => photo.id !== id));
   }
 
+  function fieldProps(name, extraClass = '') {
+    const error = fieldErrors[name];
+    return {
+      name,
+      className: `gre-field ${extraClass} ${error ? 'border-red-600' : ''}`,
+      'aria-invalid': Boolean(error),
+      'aria-describedby': error ? `case-${name}-error` : undefined,
+      onChange: (event) => {
+        if (!error) return;
+        const nextError = getFieldError(event.currentTarget);
+        setFieldErrors((previous) => ({ ...previous, [name]: nextError }));
+      },
+    };
+  }
+
+  function renderFieldError(name) {
+    return fieldErrors[name] && (
+      <span id={`case-${name}-error`} role="alert" className="text-sm font-normal text-red-700">
+        {fieldErrors[name]}
+      </span>
+    );
+  }
+
   async function handleSubmit() {
     if (isSubmitting || isResultUnknown) return;
+
+    const container = containerRef.current;
+    const fields = [...container.querySelectorAll('input[required], textarea[required]')];
+    const errors = {};
+    for (const field of fields) {
+      const error = getFieldError(field);
+      if (error) errors[field.name] = error;
+    }
+    setFieldErrors(errors);
+    const firstInvalidField = fields.find((field) => errors[field.name]);
+    if (firstInvalidField) {
+      firstInvalidField.focus();
+      return;
+    }
 
     if (photos.some(({ file }) => !PHOTO_TYPES.includes(file.type)
       || file.size <= 0 || file.size > MAX_PHOTO_SIZE)) {
@@ -62,13 +119,6 @@ export default function CaseRegistration() {
       return;
     }
     setPhotoError('');
-    const container = containerRef.current;
-    const fields = [...container.querySelectorAll('input, textarea')];
-    const invalidField = fields.find((field) => !field.checkValidity());
-    if (invalidField) {
-      invalidField.reportValidity();
-      return;
-    }
     const readValue = (name) => container.querySelector(`[name="${name}"]`).value.trim();
     setIsSubmitting(true);
     setErrorMessage('');
@@ -101,44 +151,49 @@ export default function CaseRegistration() {
         className="grid items-start gap-6 @4xl:grid-cols-[1.65fr_1fr]">
         <ConceptCard title="01 사건 정보">
           <fieldset disabled={isSubmitting || isResultUnknown}>
-          <fieldset className="mb-4">
-            <legend className="mb-2 text-sm font-semibold">지원 분쟁 유형</legend>
-            <div className="flex flex-wrap gap-2">
-              {TYPES.map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={type === value}
-                  onClick={() => setType(value)}
-                  className={type === value ? 'gre-button bg-gre-selection text-gre-accent' :
-                    'gre-button'}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <label className="gre-label mb-4">주요 사건 유형
+            <select name="caseType" className="gre-field" value={type}
+              onChange={(event) => setType(event.target.value)}>
+              {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
           <div className="grid gap-4 @xl:grid-cols-2">
-            <label className="gre-label">판매자 *<input className="gre-field" name="seller" required
-              maxLength={255} defaultValue={draft?.seller} placeholder="판매자 이름" /></label>
+            <label className="gre-label">판매자 *
+              <input {...fieldProps('seller')} required
+                maxLength={255} defaultValue={draft?.seller} placeholder="판매자 이름" />
+              {renderFieldError('seller')}
+            </label>
             <label className="gre-label">판매자 이메일 *
-              <input className="gre-field" name="merchantEmail" type="email" required
+              <input {...fieldProps('merchantEmail')} type="email" required
                 maxLength={255} defaultValue={draft?.merchantEmail}
                 placeholder="support@example.com" />
+              {renderFieldError('merchantEmail')}
             </label>
-            <label className="gre-label">구매 사이트 *<input className="gre-field" name="site" required
-              type="url" maxLength={500} defaultValue={draft?.site} placeholder="https://" /></label>
+            <label className="gre-label">구매 사이트 *
+              <input {...fieldProps('site')} required
+                type="url" maxLength={500} defaultValue={draft?.site} placeholder="https://" />
+              {renderFieldError('site')}
+            </label>
             <label className="gre-label">주문번호 *
-              <input className="gre-field" name="orderNumber" required
+              <input {...fieldProps('orderNumber')} required
                 maxLength={100} defaultValue={draft?.orderNumber} placeholder="주문번호를 입력하세요" />
+              {renderFieldError('orderNumber')}
             </label>
-            <label className="gre-label">구매일 *<input className="gre-field" name="date" required
-              type="date" defaultValue={draft?.date} /></label>
+            <label className="gre-label">구매일 *
+              <input {...fieldProps('date')} required type="date" defaultValue={draft?.date} />
+              {renderFieldError('date')}
+            </label>
             <label className="gre-label">결제금액 (KRW) *
-              <input className="gre-field" name="amount" required min="1" max="9007199254740991"
+              <input {...fieldProps('amount')} required min="1" max="9007199254740991"
                 step="1" type="number"
                 defaultValue={draft?.amount} placeholder="금액을 원 단위로 입력하세요" />
+              {renderFieldError('amount')}
             </label>
             <label className="gre-label @xl:col-span-2">사건 설명 및 요청사항 *
-              <textarea className="gre-field min-h-28" name="description" required maxLength={10000}
+              <textarea {...fieldProps('description', 'min-h-28')} required maxLength={10000}
                 key={draft?.description ?? ''} defaultValue={draft?.description}
                 placeholder="어떤 문제가 있었고 어떤 해결을 원하시나요?" />
+              {renderFieldError('description')}
             </label>
           </div>
           <p className="mt-3 text-xs text-gre-muted">* 필수 항목을 확인해 주세요.</p>
@@ -157,13 +212,20 @@ export default function CaseRegistration() {
           <p className="text-sm text-gre-muted">
             주문 확인서·결제 내역·상품 상태 등의 사진을 선택하세요. 사진 첨부는 선택 사항입니다.
           </p>
-          <label className="gre-label mt-4">증빙 사진 선택
-            <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple
-              className="gre-field" onChange={handleAttach}
+          <div className="gre-label mt-4">
+            <span>증빙 사진 선택</span>
+            <input id="evidence-photo" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple
+              className="peer sr-only" onChange={handleAttach}
               disabled={isSubmitting || isResultUnknown}
               aria-invalid={Boolean(photoError)}
               aria-describedby={photoError ? 'evidence-photo-help evidence-photo-error' : 'evidence-photo-help'} />
-          </label>
+            <label htmlFor="evidence-photo"
+              className="gre-field cursor-pointer hover:bg-gre-selection
+                peer-focus-visible:outline-2 peer-focus-visible:outline-gre-accent
+                peer-disabled:cursor-not-allowed peer-disabled:opacity-50 peer-disabled:hover:bg-white">
+              사진 파일 선택
+            </label>
+          </div>
           <p id="evidence-photo-help" className="mt-2 text-xs text-gre-muted">
             JPG·PNG · 파일당 최대 10MB · 전체 최대 50MB
           </p>

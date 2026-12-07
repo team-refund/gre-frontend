@@ -30,13 +30,13 @@ export default function MainMenu({ id, pathname }) {
   return (
     <aside
       id={id}
-      className="h-full w-[min(232px,65vw)] border-r border-gre-border bg-white px-6 py-10
+      className="h-dvh w-[min(232px,65vw)] overflow-y-auto overscroll-contain border-r border-gre-border bg-white px-6 pt-14 pb-10
         text-gre-text"
     >
       <div className="relative border-b border-gre-border pb-5">
 
         <div className="flex items-start gap-1">
-          <span className="text-[32px] leading-none font-bold tracking-tight text-gre-accent">
+          <span className="font-gre-logo text-[32px] leading-none font-bold tracking-tight text-gre-accent">
             GRE
           </span>
           <span aria-hidden="true" className="size-1.5 rounded-full bg-gre-brand-dot" />

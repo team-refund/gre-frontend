@@ -6,9 +6,10 @@ import { ConceptLink } from '@/components/ui/ConceptLayout';
 
 import { getApiErrorMessage } from '@/lib/api/getApiErrorMessage';
 import { httpClient } from '@/lib/api/httpClient';
+import { hasCaseLifecycleActions } from '../caseDisplay';
 import { formatTimelineDate } from '../caseTimelineEntries';
 
-export default function CaseLifecycleActions({ caseId, status, messageId, nextAction }) {
+export default function CaseLifecycleActions({ caseId, status, messageId, nextAction, className = 'mt-4' }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -66,44 +67,48 @@ export default function CaseLifecycleActions({ caseId, status, messageId, nextAc
     }
   }
 
-  if (!['IN_PROGRESS', 'WAITING_REFUND', 'RESOLVED'].includes(status)) return null;
+  if (!hasCaseLifecycleActions(status)) return null;
   const showReplyQuestion = status === 'IN_PROGRESS' && !messageId
     && nextAction !== 'REQUEST_REFUND_CONFIRMATION';
   return (
-    <div className="mt-4">
-      {showReplyQuestion && <p className="mb-2 font-medium">판매자 답신을 받았나요?</p>}
-      {status === 'WAITING_REFUND' && <p className="mb-2 font-medium">결제수단에서 환불을 확인했나요?</p>}
-      <div className="flex flex-wrap gap-2">
-        {messageId ? (
-          <button type="button" className="gre-button gre-button-primary" disabled={busy}
-            onClick={() => submit('replies/analyze', { messageId })}>이 회신 분석</button>
-        ) : status === 'RESOLVED' ? (
-          <button type="button" className="gre-button" disabled={busy}
-            onClick={() => submit('close', undefined, '사건을 종료했어요.')}>사건 종료</button>
-        ) : showReplyQuestion ? (
-          <>
-            <button type="button" className="gre-button gre-button-primary" disabled={busy}
-              onClick={() => submit('replies/check')}>
-              {busy ? 'Gmail에서 답신 조회 중…' : '네, 답신을 확인할게요'}
-            </button>
-            <button type="button" className="gre-button" disabled={busy}
-              onClick={() => searchReplies()}>Gmail에서 직접 찾기</button>
-            <ConceptLink href={{ pathname: '/cases/detail/timeline', query: { id: caseId } }}>
-              타임라인 보기
-            </ConceptLink>
-          </>
-        ) : (
-          <>
-            <button type="button" className="gre-button gre-button-primary" disabled={busy}
-              onClick={() => submit('refund-confirmation', { refunded: true }, '환불 완료를 기록했어요.')}>
-              환불받았어요
-            </button>
-            <button type="button" className="gre-button" disabled={busy}
-              onClick={() => submit('refund-confirmation', { refunded: false }, '미환불 상태를 기록했어요.')}>
-              아직 환불받지 못했어요
-            </button>
-          </>
+    <div className={className}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {showReplyQuestion && <p className="text-sm font-medium leading-6">판매자 답신을 받았나요?</p>}
+        {!messageId && !showReplyQuestion && status !== 'RESOLVED' && (
+          <p className="text-sm font-medium leading-6">결제수단에서 환불을 확인했나요?</p>
         )}
+        <div className="gre-case-action-buttons ml-auto flex flex-wrap items-center justify-end gap-2">
+          {messageId ? (
+            <button type="button" className="gre-button gre-button-primary" disabled={busy}
+              onClick={() => submit('replies/analyze', { messageId })}>이 회신 분석</button>
+          ) : status === 'RESOLVED' ? (
+            <button type="button" className="gre-button" disabled={busy}
+              onClick={() => submit('close', undefined, '사건을 종료했어요.')}>사건 종료</button>
+          ) : showReplyQuestion ? (
+            <>
+              <button type="button" className="gre-button gre-button-primary" disabled={busy}
+                onClick={() => submit('replies/check')}>
+                {busy ? 'Gmail에서 답신 조회 중…' : '네, 답신을 확인할게요'}
+              </button>
+              <button type="button" className="gre-button" disabled={busy}
+                onClick={() => searchReplies()}>Gmail에서 직접 찾기</button>
+              <ConceptLink href={{ pathname: '/cases/detail/timeline', query: { id: caseId } }}>
+                타임라인 보기
+              </ConceptLink>
+            </>
+          ) : (
+            <>
+              <button type="button" className="gre-button gre-button-primary" disabled={busy}
+                onClick={() => submit('refund-confirmation', { refunded: true }, '환불 완료를 기록했어요.')}>
+                환불받았어요
+              </button>
+              <button type="button" className="gre-button" disabled={busy}
+                onClick={() => submit('refund-confirmation', { refunded: false }, '환불 확인 메일 초안을 준비했어요.')}>
+                미환불 확인 메일 초안 만들기
+              </button>
+            </>
+          )}
+        </div>
       </div>
       {notice && <p role="status" className="mt-2 text-sm">{notice}</p>}
       {showReplyQuestion && replyCandidates && (
@@ -141,13 +146,15 @@ export default function CaseLifecycleActions({ caseId, status, messageId, nextAc
               </table>
             </div>
           ) : <p className="text-sm text-gre-muted">판매자에게 받은 메일을 찾지 못했어요.</p>}
-          <nav className="flex items-center gap-2" aria-label="답신 검색 페이지">
-            <button type="button" className="gre-button" disabled={busy || replyCandidates.tokens.length === 1}
-              onClick={() => searchReplies(replyCandidates.tokens.slice(0, -1))}>이전</button>
-            <span aria-current="page" className="text-sm">{replyCandidates.tokens.length} 페이지</span>
-            <button type="button" className="gre-button" disabled={busy || !replyCandidates.nextPageToken}
-              onClick={() => searchReplies([...replyCandidates.tokens, replyCandidates.nextPageToken])}>다음</button>
-          </nav>
+          {(replyCandidates.tokens.length > 1 || replyCandidates.nextPageToken) && (
+            <nav className="flex items-center gap-2" aria-label="답신 검색 페이지">
+              <button type="button" className="gre-button" disabled={busy || replyCandidates.tokens.length === 1}
+                onClick={() => searchReplies(replyCandidates.tokens.slice(0, -1))}>이전</button>
+              <span aria-current="page" className="text-sm">{replyCandidates.tokens.length} 페이지</span>
+              <button type="button" className="gre-button" disabled={busy || !replyCandidates.nextPageToken}
+                onClick={() => searchReplies([...replyCandidates.tokens, replyCandidates.nextPageToken])}>다음</button>
+            </nav>
+          )}
         </div>
       )}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}

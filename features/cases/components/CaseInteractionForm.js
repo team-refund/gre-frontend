@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 
@@ -10,8 +10,16 @@ import { uploadCaseEvidence } from '../api/caseEvidenceApi';
 
 import CaseRunEvents from './CaseRunEvents';
 
-export default function CaseInteractionForm({ caseId, question, evidences }) {
+export default function CaseInteractionForm({ caseId, question, evidences, focusQuestion = false }) {
   const router = useRouter();
+  const questionRef = useRef(null);
+  useEffect(() => {
+    const heading = questionRef.current;
+    if (!focusQuestion || !heading) return;
+    heading.focus({ preventScroll: true });
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    heading.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'instant' : 'smooth' });
+  }, [focusQuestion]);
   const [text, setText] = useState('');
   const [selection, setSelection] = useState('');
   const [evidenceIds, setEvidenceIds] = useState([]);
@@ -65,8 +73,7 @@ export default function CaseInteractionForm({ caseId, question, evidences }) {
     }
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+  async function handleSubmit() {
     if (!canSubmit || isSubmitting || isUploading || acceptedRun) return;
     setIsSubmitting(true);
     setErrorMessage('');
@@ -89,8 +96,11 @@ export default function CaseInteractionForm({ caseId, question, evidences }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 border-t border-gre-border pt-4">
-      <h4 className="mb-3 whitespace-pre-wrap font-semibold">{question.prompt}</h4>
+    <div className="mt-4 border-t border-gre-border pt-4">
+      <h4 ref={questionRef} tabIndex={-1}
+        className="mb-3 rounded-sm whitespace-pre-wrap font-semibold focus-visible:outline-2 focus-visible:outline-gre-accent">
+        {question.prompt}
+      </h4>
       {acceptedRun ? (
         <>
           <p role="status">답변이 접수되어 분석 중이에요.</p>
@@ -157,11 +167,11 @@ export default function CaseInteractionForm({ caseId, question, evidences }) {
 
             </div>
           )}
-          <button className="gre-button gre-button-primary justify-self-start" type="submit"
+          <button className="gre-button gre-button-primary justify-self-start" type="button" onClick={handleSubmit}
             disabled={!canSubmit || isUploading}>{isSubmitting ? '제출 중…' : '답변 보내기'}</button>
         </fieldset>
       )}
       {errorMessage && <p role="alert" className="mt-3 text-sm text-red-700">{errorMessage}</p>}
-    </form>
+    </div>
   );
 }

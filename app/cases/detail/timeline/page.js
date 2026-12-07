@@ -8,12 +8,12 @@ const MAX_PAGE = 2_147_483_647;
 export default async function CaseTimelinePage({ searchParams }) {
   const { id, messageId, page: pageParam } = await searchParams;
   const detailHref = id ? { pathname: '/cases/detail', query: { id } } : '/cases/detail';
-  const backLink = <ConceptLink href={detailHref}>← 사건 상세</ConceptLink>;
+  const backLink = <ConceptLink href={detailHref}>사건 상세</ConceptLink>;
 
   if (typeof id !== 'string' || !RESOURCE_ID.test(id)) {
     return (
       <ConceptPage title="사건을 찾을 수 없어요"
-        action={<ConceptLink href="/cases">← 내 사건</ConceptLink>} />
+        action={<ConceptLink href="/cases">내 사건</ConceptLink>} />
     );
   }
 
@@ -31,6 +31,7 @@ export default async function CaseTimelinePage({ searchParams }) {
     getCaseHistories(id),
   ]);
 
+
   return (
     <ConceptPage title="사건 타임라인" description={caseResult.data?.title} action={backLink}>
       {caseResult.data ? (
@@ -44,8 +45,9 @@ export default async function CaseTimelinePage({ searchParams }) {
           histories={histories}
         />
       ) : (
-        <ConceptCard title="사건 기록"><p role="alert">{caseResult.errorMessage}</p></ConceptCard>
+        <ConceptCard><p role="alert">{caseResult.errorMessage}</p></ConceptCard>
       )}
+
     </ConceptPage>
   );
 }

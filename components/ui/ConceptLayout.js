@@ -1,12 +1,24 @@
 import Link from 'next/link';
 
-export function ConceptPage({ title, description, action, children }) {
+export function ConceptPage({
+  title,
+  description,
+  action,
+  backLink,
+  navigation,
+  community = false,
+  compact = false,
+  headerClassName = '',
+  children,
+}) {
   return (
-    <main className="flex-1 bg-gre-canvas px-4 py-8 text-gre-text @sm:px-6 @4xl:px-12 @4xl:py-10">
-      <div className="mx-auto max-w-[1112px]">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <main className={`${community ? 'gre-page gre-community' : 'gre-page'} ${compact ? 'pt-6 @4xl:pt-6' : ''}`}>
+      <div className="gre-page-content">
+        {navigation && <div className={compact ? 'mb-2' : 'mb-4'}>{navigation}</div>}
+        {backLink && <div className="mb-5">{backLink}</div>}
+        <div className={`gre-page-header ${compact ? 'mb-4 gap-3' : ''} ${headerClassName}`}>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+            <h1 className={compact ? 'text-2xl font-bold tracking-tight' : 'gre-page-title'}>{title}</h1>
             {description && <p className="mt-2 text-sm text-gre-muted">{description}</p>}
           </div>
           {action}
@@ -17,18 +29,39 @@ export function ConceptPage({ title, description, action, children }) {
   );
 }
 
-export function ConceptCard({ title, children, className = '' }) {
+export function ConceptCard({ title, action, children, className = '', collapsible = false }) {
+  if (collapsible) {
+    return (
+      <details open className={`gre-card group ${className}`}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-sm focus-visible:outline-2 focus-visible:outline-gre-accent [&::-webkit-details-marker]:hidden">
+          <h2 className="gre-section-title">{title}</h2>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"
+            className="size-6 shrink-0 origin-center text-gre-muted group-open:rotate-180">
+            <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </summary>
+        <div className="mt-4">{children}</div>
+      </details>
+    );
+  }
+
   return (
-    <section className={`min-w-0 rounded-[15px] border border-gre-border bg-white p-6 ${className}`}>
-      {title && <h2 className="mb-3 text-lg font-bold">{title}</h2>}
+    <section className={`gre-card ${className}`}>
+      {title && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="gre-section-title">{title}</h2>
+          {action}
+        </div>
+      )}
       {children}
     </section>
   );
 }
 
-export function ConceptLink({ href, children, primary = false }) {
+export function ConceptLink({ href, children, primary = false, scroll }) {
   return (
-    <Link className={primary ? 'gre-button gre-button-primary' : 'gre-button'} href={href}>
+    <Link className={primary ? 'gre-button gre-button-primary' : 'gre-button'} href={href} scroll={scroll}>
       {children}
     </Link>
   );

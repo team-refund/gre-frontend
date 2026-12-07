@@ -1,3 +1,5 @@
+import { getCaseStatusLabel } from './caseDisplay';
+
 const DATE_FORMATTER = new Intl.DateTimeFormat('ko-KR', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -29,7 +31,11 @@ export function getTimelineHistoryLabel({ status, description }) {
     && description === '사용자가 아직 환불받지 못했다고 확인했습니다.') {
     return '미환불 확인';
   }
-  return null;
+  if (status === 'NEED_USER_INFO') return '추가 정보 요청';
+  if (status === 'WAITING_APPROVAL') return '이메일 승인 대기';
+  if (status === 'WAITING_REFUND') return '환불 확인 대기';
+  if (status === 'IN_PROGRESS') return '사건 진행 중';
+  return getCaseStatusLabel(status);
 }
 
 export function buildTimelineEntries(caseDetail, messages, previousMessages, page, histories) {
@@ -40,22 +46,42 @@ export function buildTimelineEntries(caseDetail, messages, previousMessages, pag
     ? Infinity
     : timelineTimestamp(previousMessages?.items.at(-1)?.sentOrReceivedAt);
 
-  const records = (histories ?? []).flatMap((item) => {
+  const records = (histories ?? []).map((item) => {
     const label = getTimelineHistoryLabel(item);
-    return label ? [{ status: item.status, label, date: item.createdAt, historyId: item.id }] : [];
+    const showsDescription = ['NEED_USER_INFO', 'WAITING_APPROVAL', 'WAITING_REFUND', 'IN_PROGRESS']
+      .includes(item.status) && label !== '미환불 확인';
+    return {
+      status: item.status,
+      category: getHistoryCategory(item.status, label, item.description),
+      label,
+      date: item.createdAt,
+      historyId: item.id,
+      description: showsDescription ? item.description : null,
+    };
   });
   for (const milestone of getCaseMilestones(caseDetail)) {
-    if (!records.some((record) => record.status === milestone.status)) records.push(milestone);
+    if (!records.some((record) => record.status === milestone.status)) {
+      records.push({ ...milestone, category: 'user' });
+    }
   }
   const milestones = records.filter(({ date }) => {
     const timestamp = timelineTimestamp(date);
     return timestamp >= lowerBound && timestamp < upperBound;
   });
-  const emails = items.map((message) => ({ date: message.sentOrReceivedAt, message }));
+  const emails = items.map((message) => ({ date: message.sentOrReceivedAt, message, category: 'email' }));
   return [...emails, ...milestones].sort((left, right) => {
     const a = timelineTimestamp(left.date);
     const b = timelineTimestamp(right.date);
     if (a === b) return 0;
     return a > b ? -1 : 1;
   });
+}
+
+function getHistoryCategory(status, label, description) {
+  if (['REGISTERED', 'RESOLVED', 'CLOSED', 'WAITING_SEND'].includes(status)
+    || label === '미환불 확인'
+    || description === '추가 정보와 증빙이 제출되어 분석을 요청했습니다.'
+    || description === '분석 재실행을 요청했습니다.') return 'user';
+  if (['ANALYZING', 'NEED_USER_INFO', 'WAITING_APPROVAL'].includes(status)) return 'ai';
+  return 'status';
 }

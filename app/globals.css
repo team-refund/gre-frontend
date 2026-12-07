@@ -1,8 +1,75 @@
 @import "tailwindcss";
+@import "../styles/cases.css";
+
+/* 배경과 테두리, 그림자를 포함한 패널 전체를 함께 표시합니다. */
+@keyframes community-panel-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 로딩이 끝난 패널을 위에서 아래로 펼치며 표시합니다. */
+@keyframes community-content-reveal {
+  from {
+    opacity: 0;
+    translate: 0 -12px;
+    clip-path: inset(0 0 100% 0 round 16px);
+  }
+  35% { opacity: 0.45; }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    clip-path: inset(0 0 0 0 round 16px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .community-content-reveal {
+    animation: community-content-reveal 700ms ease-in-out 60ms backwards;
+  }
+  .community-content-reveal-delayed {
+    animation: community-content-reveal 700ms ease-in-out 140ms backwards;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .community-panel-transition {
+    view-transition-name: community-panel;
+  }
+
+  ::view-transition-group(community-panel) {
+    animation: none;
+  }
+
+  ::view-transition-old(community-panel) {
+    animation: community-panel-enter 350ms ease-in reverse both;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-new(community-panel) {
+    animation: community-panel-enter 550ms ease-out 350ms both;
+    mix-blend-mode: normal;
+  }
+
+  /* 본문은 즉시 바꾸고 보조패널의 이전/다음 모습만 전환합니다. */
+  ::view-transition-old(root) {
+    animation: none;
+    opacity: 0;
+  }
+
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  ::view-transition {
+    pointer-events: none;
+  }
+}
 
 @theme {
-  --color-gre-text: #172033;
-  --color-gre-muted: #68758b;
+  --font-gre-body: 'Noto Sans KR Variable', Arial, Helvetica, sans-serif;
+  --font-gre-logo: Arial, Helvetica, sans-serif;
+  --color-gre-text: #293f87;
+  --color-gre-muted: #64739a;
   --color-gre-border: #e5e9f1;
   --color-gre-accent: #4565ec;
   --color-gre-selection: #eef1ff;
@@ -10,37 +77,103 @@
   --color-gre-brand-dot: #c6ed12;
 }
 
-body {
-  font-family: Arial, Helvetica, sans-serif;
+html {
+  font-size: 112.5%;
 }
 
-.gre-home {
+html:has(.gre-page) {
+  scrollbar-gutter: stable;
+}
+
+body {
+  font-family: var(--font-gre-body);
+}
+
+@layer base {
+  :is(button, input[type="button"], input[type="submit"], input[type="reset"]):enabled:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+.gre-home,
+.gre-community {
   --color-gre-accent: #4359ed;
   --color-gre-brand-dot: #cdf22b;
-  --color-gre-muted: #64739a;
   --color-gre-border: #dde2ed;
   --color-gre-selection: #ebefff;
 }
 
+.gre-community {
+  --color-gre-canvas: #f5f6fa;
+}
+
+.gre-community .gre-card {
+  border-radius: 10px;
+}
+
 @layer components {
+  .gre-page {
+    @apply flex-1 bg-gre-canvas px-4 py-8 text-gre-text @sm:px-6 @4xl:px-12 @4xl:py-10;
+  }
+
+  .gre-page-content {
+    @apply mx-auto max-w-[1112px];
+  }
+
+  .gre-page-header {
+    @apply mb-6 flex flex-wrap items-center justify-between gap-4;
+  }
+
+  .gre-page-title {
+    @apply text-3xl font-bold tracking-tight;
+  }
+
+  .gre-card {
+    @apply min-w-0 rounded-[15px] border border-gre-border bg-white p-6;
+  }
+
+  .gre-status-card {
+    @apply rounded-[10px] border border-gre-border bg-white p-4 @3xl:p-6;
+  }
+
+  .gre-section-title {
+    font-size: var(--gre-card-title-size, 1.125rem);
+    @apply font-bold leading-normal;
+  }
+
+  .gre-subsection-title {
+    font-size: var(--gre-subsection-title-size, 1rem);
+    @apply font-bold leading-normal;
+  }
+
   .gre-button {
     @apply inline-flex min-h-10 shrink-0 items-center justify-center rounded-[11px]
       border border-gre-border bg-white px-3.5 text-sm font-semibold
       hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent
       disabled:cursor-not-allowed disabled:opacity-50;
+    font-size: var(--gre-control-font-size, 0.875rem);
+    min-height: var(--gre-button-min-height, 2.5rem);
   }
 
   .gre-button-primary {
     @apply border-gre-accent bg-gre-accent text-white hover:bg-gre-accent hover:brightness-95;
   }
 
+  @media (hover: hover) {
+    .gre-community .gre-button:not(.gre-button-primary):hover {
+      @apply bg-neutral-100;
+    }
+  }
+
   .gre-field {
     @apply w-full rounded-[9px] border border-gre-border bg-white px-3 py-2.5 text-sm
       font-normal text-gre-text placeholder:text-gre-muted focus-visible:outline-2
       focus-visible:outline-gre-accent;
+    font-size: var(--gre-control-font-size, 0.875rem);
   }
 
   .gre-label {
     @apply grid min-w-0 gap-2 text-sm font-semibold;
+    font-size: var(--gre-control-font-size, 0.875rem);
   }
 }
