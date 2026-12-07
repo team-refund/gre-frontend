@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import CaseRunErrorNotice from './CaseRunErrorNotice';
+
 const AGENT_CARDS = [
   { id: 'orchestrator', label: 'GRE' },
   { id: 'image-analysis', label: '사진 분석 Agent' },
@@ -94,7 +96,7 @@ function RunEventStream({ runId, initialStatus = 'PENDING', initialSteps = [] })
             const stepStatus = step?.status ?? (['PENDING', 'PROCESSING'].includes(status) ? 'PENDING' : null);
             const isProcessing = stepStatus === 'PROCESSING';
             return (
-              <li key={id} className={`relative min-w-0 rounded-lg border px-3 py-2 text-sm leading-snug
+              <li key={id} className={`relative min-w-0 rounded-lg border p-4 text-sm leading-snug
                 ${isOrchestrator ? 'col-span-4 text-center' : ''} ${
                 isProcessing ? 'border-gre-accent bg-gre-selection' : 'border-gre-border bg-white'
               }`}>
@@ -106,7 +108,7 @@ function RunEventStream({ runId, initialStatus = 'PENDING', initialSteps = [] })
                   </svg>
                 )}
                 {isOrchestrator ? (
-                  <p className="flex items-start justify-center gap-1.5 text-4xl leading-none font-bold tracking-tight text-gre-accent">
+                  <p className="flex items-start justify-center gap-1.5 font-gre-logo text-4xl leading-none font-bold tracking-tight text-gre-accent">
                     {label}
                     <span aria-hidden="true" className="size-2 rounded-full bg-gre-brand-dot" />
                   </p>
@@ -137,7 +139,9 @@ function RunEventStream({ runId, initialStatus = 'PENDING', initialSteps = [] })
         </p>
       )}
       {status === 'FAILED' && (
-        <p role="alert">AI 실행에 실패했어요. 최신 실행 상태를 확인해 주세요.</p>
+        <CaseRunErrorNotice>
+          AI 실행에 실패했어요. 최신 실행 상태를 확인해 주세요.
+        </CaseRunErrorNotice>
       )}
       {status === 'CANCELLED' && <p role="status">새 요청으로 대체되어 실행이 취소됐어요.</p>}
     </>

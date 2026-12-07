@@ -1,6 +1,7 @@
 import CaseInteractionForm from './CaseInteractionForm';
 import CaseReviewFocus from './CaseReviewFocus';
 
+import CaseRunErrorNotice from './CaseRunErrorNotice';
 import CaseRunEvents from './CaseRunEvents';
 import CaseRunRetry from './CaseRunRetry';
 import CaseSummaryText from './CaseSummaryText';
@@ -26,7 +27,7 @@ export default function CaseDetailActivity({
         {canRetry && <CaseRunRetry key={latestRun.id} runId={latestRun.id} />}
       </header>
       <section aria-live="polite" className="space-y-3 leading-8">
-        {runErrorMessage ? <p role="alert">{runErrorMessage}</p> : latestRun ? (
+        {runErrorMessage ? <CaseRunErrorNotice>{runErrorMessage}</CaseRunErrorNotice> : latestRun ? (
           <CaseRunEvents
             key={latestRun.id}
             runId={latestRun.id}
@@ -51,8 +52,8 @@ export default function CaseDetailActivity({
         </section>
       )}
       {!runErrorMessage && latestRun?.status === 'COMPLETED' && (
-        <section className="mt-5 border-t border-gre-border pt-4">
-          <h3 className="mb-1 font-semibold">사건 요약</h3>
+        <section className="mt-5 border-t border-gre-border pt-4 text-sm leading-6">
+          <h3 className="mb-1 text-lg font-semibold">사건 요약</h3>
           {caseSummary ? (
             <CaseSummaryText
               summary={caseSummary}

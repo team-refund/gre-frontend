@@ -4,13 +4,11 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
 import MainMenu from './MainMenu';
-import TopBar from './TopBar';
 
 const MENU_ID = 'main-menu';
 
 export default function AppLayout({ children }) {
   const pathname = usePathname();
-  const isHome = pathname === '/';
   const [isMenuOpen, setIsMenuOpen] = useState(true);
   const gridColumns = isMenuOpen
     ? 'grid-cols-[min(232px,65vw)_minmax(0,1fr)]'
@@ -54,11 +52,7 @@ export default function AppLayout({ children }) {
         </div>
       </div>
       <div className="@container flex min-w-0 flex-col">
-        <TopBar
-          pathname={pathname}
-          isHome={isHome}
-          isMenuOpen={isMenuOpen}
-        />
+        {!isMenuOpen && <div aria-hidden="true" className="sticky top-0 z-20 h-[54px] shrink-0 bg-white" />}
         {children}
       </div>
     </div>

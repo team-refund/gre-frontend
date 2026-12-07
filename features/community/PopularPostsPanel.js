@@ -91,7 +91,7 @@ export default function PopularPostsPanel({ slug, boardType, pageNo }) {
         className="community-panel-transition relative @4xl:fixed @4xl:top-[var(--popular-panel-top,72px)] @4xl:w-[320px] @4xl:translate-y-[var(--popular-drift,0px)]">
         <div className="mb-3 flex @4xl:absolute @4xl:right-0 @4xl:bottom-full @4xl:mb-3 @4xl:w-full">
           <Link href={`/community/create-post?board=${slug}`}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-gre-accent/10 bg-gre-selection text-sm font-semibold text-gre-accent transition-colors hover:border-gre-accent/20 hover:bg-gre-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gre-accent">
+            className="gre-button gre-button-primary w-full gap-2 transition-colors focus-visible:outline-offset-2">
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4">
               <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
@@ -109,7 +109,7 @@ export default function PopularPostsPanel({ slug, boardType, pageNo }) {
                 aria-selected={sort === value} aria-controls="popular-posts-content"
                 onClick={() => setSort(value)}
                 className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-gre-accent ${sort === value
-                  ? 'bg-white text-gre-accent shadow-sm' : 'text-gre-muted hover:text-gre-text'}`}>
+                  ? 'bg-white text-gre-accent shadow-sm' : 'text-gre-muted hover:text-neutral-800'}`}>
                 {label}
               </button>
             ))}
@@ -124,7 +124,7 @@ export default function PopularPostsPanel({ slug, boardType, pageNo }) {
                     {current.posts.map((post, index) => (
                       <li key={post.postId}>
                         <Link href={`/community/${slug}/detail?postId=${post.postId}&pageNo=${pageNo}`}
-                          className="flex items-start gap-2.5 rounded-lg px-1 py-2.5 transition-colors hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent">
+                          className="flex items-start gap-2.5 rounded-lg px-1 py-2.5 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-gre-accent">
                           <span className={`w-3 shrink-0 pt-0.5 text-xs font-semibold tabular-nums ${index === 0 ? 'text-gre-accent' : 'text-gre-muted'}`}>{index + 1}</span>
                           <div className="min-w-0">
                             <h3 className="line-clamp-2 text-sm font-medium leading-5">{post.title}</h3>

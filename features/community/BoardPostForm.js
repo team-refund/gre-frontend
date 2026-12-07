@@ -1,6 +1,6 @@
 'use client';
 
-import { COMMUNITY_CONTENT_WIDTH, COMMUNITY_DETAIL_GRID } from './communityLayout';
+import { COMMUNITY_DETAIL_GRID } from './communityLayout';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -423,10 +423,10 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
   const Page = embedded ? EmbeddedPostForm : ConceptPage;
   return (
     <Page community compact
-      contentWidth={COMMUNITY_CONTENT_WIDTH}
+
       title={`${board.title} ${postId ? '수정' : '글쓰기'}`}
       navigation={<Link href={`/community/${board.slug}`}
-        className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 목록으로</Link>}>
+        className="text-sm text-gre-muted hover:text-neutral-800 hover:underline">← 목록으로</Link>}>
       {values && (
         <div className={showDraftPanel ? COMMUNITY_DETAIL_GRID : ''}>
           <div ref={writingContainerRef} className="min-w-0" onKeyDown={handleWritingKeyDown}>
@@ -438,7 +438,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                       aria-current={item.slug === board.slug ? 'page' : undefined}
                       className={`inline-flex h-8 items-center rounded-lg px-3 text-xs font-semibold
                         focus-visible:outline-2 focus-visible:outline-gre-accent ${item.slug === board.slug
-                          ? 'bg-gre-selection text-gre-accent' : 'text-gre-muted hover:bg-gre-canvas hover:text-gre-text'}`}>
+                          ? 'bg-gre-selection text-gre-accent' : 'text-gre-muted hover:bg-neutral-100 hover:text-neutral-800'}`}>
                       {item.title}
                     </Link>
                   ))}
@@ -586,7 +586,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
               {!embedded && <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
                 <button type="button" onClick={handleSubmit} className={embedded
                   ? 'py-1 text-gre-accent hover:underline focus-visible:outline-2 focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50'
-                  : 'inline-flex h-8 items-center rounded-lg bg-gre-accent px-3 text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50'} disabled={isSaving || isCaseBusy}>
+                  : 'inline-flex h-8 items-center rounded-lg bg-gre-accent px-3 text-xs font-semibold text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50'} disabled={isSaving || isCaseBusy}>
                   {isSaving ? '저장 중' : postId ? '수정 완료' : '등록'}
                 </button>
                 {embedded && onCancel && (
@@ -635,7 +635,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                           <p className="text-xs text-gre-muted">{getCaseStatusLabel(selectedCase.status)}</p>
                         </div>
                         <button type="button" className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold
-                          text-gre-accent hover:bg-gre-selection focus-visible:outline-2
+                          text-gre-accent hover:bg-neutral-100 focus-visible:outline-2
                           focus-visible:outline-gre-accent disabled:opacity-50"
                           onClick={() => setIsCasePickerOpen(true)} disabled={isCaseBusy || isSaving}>
                           변경
@@ -644,7 +644,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                     ) : supportsCaseDraft ? (
                       <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2
                         rounded-xl border border-gre-border bg-gre-canvas px-3 py-2.5 text-left
-                        text-sm font-semibold hover:bg-gre-selection focus-visible:outline-2
+                        text-sm font-semibold hover:bg-neutral-100 focus-visible:outline-2
                         focus-visible:outline-gre-accent disabled:opacity-50" disabled={isCaseBusy || isSaving}
                         aria-expanded={isCasePickerOpen}
                         onClick={() => {
@@ -696,14 +696,14 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                     {selectedCaseId && !isCasePickerOpen && (
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5
-                          text-xs font-medium text-gre-muted hover:bg-gre-selection hover:text-gre-accent
+                          text-xs font-medium text-gre-muted hover:bg-neutral-100 hover:text-neutral-800
                           focus-visible:outline-2 focus-visible:outline-gre-accent disabled:opacity-50"
                           onClick={handleImportCase} disabled={isCaseBusy || isSaving}>
                           <span aria-hidden="true">↓</span>정보 불러오기
                         </button>
                         <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg
                           bg-gre-selection px-2.5 text-xs font-semibold text-gre-accent
-                          hover:bg-gre-accent/15 focus-visible:outline-2 focus-visible:outline-gre-accent
+                          hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-gre-accent
                           disabled:opacity-50"
                           onClick={() => handleGenerateDraft()}
                           disabled={isCaseBusy || isSaving}>
@@ -745,7 +745,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                           {WRITING_REQUESTS.map(([label, instruction]) => (
                             <button key={label} type="button" disabled={isCaseBusy || isSaving}
                               className="rounded-full border border-gre-border px-2.5 py-1.5 text-xs
-                                font-medium text-gre-text hover:border-gre-accent/40 hover:bg-gre-selection
+                                font-medium text-gre-text hover:border-neutral-300 hover:bg-neutral-100
                                 focus-visible:outline-2 focus-visible:outline-gre-accent disabled:opacity-50"
                               onClick={() => setPolishInstructions(instruction)}>{label}</button>
                           ))}
@@ -770,7 +770,7 @@ export default function BoardPostForm({ slug, postId, embedded = false, initialP
                               {isGeneratingDraft ? '답변 작성 중…' : !chatSource?.trim() ? '본문을 먼저 입력해 주세요.' : ''}
                             </span>
                             <button type="button" onClick={handleAssistantSubmit} className="ml-auto rounded-lg bg-gre-accent px-3 py-2
-                              text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2
+                              text-xs font-semibold text-white hover:bg-neutral-700 focus-visible:outline-2
                               focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50"
                               disabled={!chatSource?.trim() || !polishInstructions.trim() || isCaseBusy || isSaving}>
                               보내기

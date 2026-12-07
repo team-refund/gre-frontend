@@ -45,7 +45,7 @@ export default async function CaseTimelinePage({ searchParams }) {
           histories={histories}
         />
       ) : (
-        <ConceptCard title="사건 기록"><p role="alert">{caseResult.errorMessage}</p></ConceptCard>
+        <ConceptCard><p role="alert">{caseResult.errorMessage}</p></ConceptCard>
       )}
 
     </ConceptPage>

@@ -1,6 +1,7 @@
 import AppLayout from '@/components/layout/AppLayout';
 import CurrentUserProvider from '@/contexts/CurrentUserContext';
 
+import '@fontsource-variable/noto-sans-kr';
 import './globals.css';
 
 export const metadata = {

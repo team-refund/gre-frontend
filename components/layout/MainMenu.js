@@ -36,7 +36,7 @@ export default function MainMenu({ id, pathname }) {
       <div className="relative border-b border-gre-border pb-5">
 
         <div className="flex items-start gap-1">
-          <span className="text-[32px] leading-none font-bold tracking-tight text-gre-accent">
+          <span className="font-gre-logo text-[32px] leading-none font-bold tracking-tight text-gre-accent">
             GRE
           </span>
           <span aria-hidden="true" className="size-1.5 rounded-full bg-gre-brand-dot" />

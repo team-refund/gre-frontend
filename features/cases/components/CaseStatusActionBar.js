@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { getCaseStatusLabel, hasCaseLifecycleActions } from '../caseDisplay';
 import CaseLifecycleActions from './CaseLifecycleActions';
 
 const STATUS_GUIDANCE = {
@@ -13,29 +14,31 @@ const STATUS_GUIDANCE = {
 };
 
 const CASE_STAGES = [
-  { label: '등록', statuses: ['REGISTERED'], bar: 'bg-slate-500', text: 'text-slate-700' },
-  {
-    label: '검토',
-    statuses: ['ANALYZING', 'NEED_USER_INFO'],
-    bar: 'bg-gre-accent',
-    text: 'text-gre-accent',
-  },
-  {
-    label: '대응',
-    statuses: ['WAITING_APPROVAL', 'WAITING_SEND', 'IN_PROGRESS'],
-    bar: 'bg-violet-500',
-    text: 'text-violet-800',
-  },
-  { label: '환불 확인', statuses: ['WAITING_REFUND'], bar: 'bg-amber-500', text: 'text-amber-800' },
-  { label: '완료', statuses: ['RESOLVED', 'CLOSED'], bar: 'bg-emerald-500', text: 'text-emerald-800' },
+  { label: '등록', statuses: ['REGISTERED'] },
+  { label: '검토', statuses: ['ANALYZING', 'NEED_USER_INFO'] },
+  { label: '대응', statuses: ['WAITING_APPROVAL', 'WAITING_SEND', 'IN_PROGRESS'] },
+  { label: '환불 확인', statuses: ['WAITING_REFUND'] },
+  { label: '완료', statuses: ['RESOLVED', 'CLOSED'] },
 ];
 
-export default function CaseStatusActionBar({ caseId, status, nextAction, emailDrafts = [] }) {
+export default function CaseStatusActionBar({ caseId, status, runStatus, nextAction, emailDrafts = [] }) {
   const currentStage = CASE_STAGES.findIndex((stage) => stage.statuses.includes(status));
-  const tone = CASE_STAGES[currentStage];
   const latestDraft = emailDrafts.reduce((latest, draft) => (
     !latest || BigInt(draft.id) > BigInt(latest.id) ? draft : latest
   ), null);
+
+  const hasDraft = latestDraft && latestDraft.status !== 'SENT';
+  const hasRunFailure = runStatus === 'FAILED' && !['RESOLVED', 'CLOSED'].includes(status);
+  const needsUserInfo = status === 'NEED_USER_INFO';
+  const hasLifecycleActions = hasCaseLifecycleActions(status);
+  const progressBarColor = hasRunFailure ? 'bg-red-500'
+    : needsUserInfo ? 'bg-yellow-500' : 'bg-gre-accent';
+  const currentStageTextColor = hasRunFailure ? 'text-red-700'
+    : needsUserInfo ? 'text-yellow-800' : 'text-gre-accent';
+  const currentStatusLabel = hasRunFailure ? 'AI 검토 실패' : getCaseStatusLabel(status);
+  const guidance = hasRunFailure
+    ? 'AI 검토를 완료하지 못했어요. 아래에서 검토 현황을 확인해 주세요.'
+    : STATUS_GUIDANCE[status];
 
   return (
     <section aria-label="사건 업무 상태 및 작업">
@@ -44,44 +47,62 @@ export default function CaseStatusActionBar({ caseId, status, nextAction, emailD
       </div>
       <div className="overflow-x-auto pb-3 focus-visible:outline-2 focus-visible:outline-gre-accent"
         tabIndex={0} role="region" aria-label="전체 업무 단계, 가로로 스크롤할 수 있어요">
-        <ol className="grid min-w-[560px] grid-cols-5 gap-2" aria-label="사건 진행 단계">
+        <ol className="grid min-w-[560px] grid-cols-5 gap-2 text-sm leading-snug"
+          aria-label="사건 진행 단계">
           {CASE_STAGES.map((stage, index) => {
             const isCurrent = index === currentStage;
-            const isReached = index <= currentStage;
+            const barColor = index <= currentStage ? progressBarColor : 'bg-gre-border';
+
             return (
               <li key={stage.label} aria-current={isCurrent ? 'step' : undefined}
                 className="min-w-0">
                 <span aria-hidden="true"
-                  className={`block h-3 rounded-sm ${isReached ? tone.bar : 'bg-gre-border'}`} />
-                <p className={`mt-3 font-semibold ${isReached ? tone.text : 'text-gre-muted'}`}>
+                  className={`block h-3 rounded-sm ${barColor}`} />
+                <p className={`mt-3 ${isCurrent
+                  ? `font-bold ${currentStageTextColor}` : 'font-medium text-gre-muted'}`}>
                   {stage.label}
                 </p>
-                <p className={`mt-1 min-h-7 ${isCurrent ? tone.text : 'text-gre-muted'}`}>
-                  {isCurrent ? (['RESOLVED', 'CLOSED'].includes(status) ? '완료' : '진행 중') : ''}
-                </p>
+                {isCurrent && (
+                  <p className="mt-1 text-xs font-semibold text-gre-text">{currentStatusLabel}</p>
+                )}
               </li>
             );
           })}
         </ol>
       </div>
-      {STATUS_GUIDANCE[status] && (
-        <p className="mt-4 border-t border-gre-border pt-4 leading-7">{STATUS_GUIDANCE[status]}</p>
+      {hasDraft || needsUserInfo || hasLifecycleActions ? (
+        <div className="mt-4 space-y-3 rounded-lg border border-gre-border bg-gre-canvas px-4 py-3">
+          {(guidance || hasDraft || needsUserInfo) && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {guidance && <p className="text-sm leading-6">{guidance}</p>}
+              {(hasDraft || needsUserInfo) && (
+                <div className="gre-case-action-buttons ml-auto flex flex-wrap items-center justify-end gap-2">
+                  {hasDraft && (
+                    <Link className="gre-button gre-button-primary" href={{
+                      pathname: '/cases/detail/email-draft',
+                      query: { draftId: String(latestDraft.id) },
+                    }}>
+                      이메일 초안 확인하기
+                    </Link>
+                  )}
+                  {needsUserInfo && (
+                    <Link className="gre-button gre-button-primary" href="#case-additional-info">
+                      추가 정보 답변하기
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {hasLifecycleActions && (
+            <CaseLifecycleActions
+              caseId={caseId} status={status} nextAction={nextAction} className="min-w-0"
+            />
+          )}
+        </div>
+      ) : guidance && (
+        <p className="mt-4 border-t border-gre-border pt-4 text-sm leading-6">{guidance}</p>
       )}
-      {status === 'NEED_USER_INFO' && (
-        <Link className="gre-button gre-button-primary mt-4" href="#case-additional-info">
-          추가 정보 답변하기
-        </Link>
-      )}
-      {latestDraft && latestDraft.status !== 'SENT' && (
-        <Link className="gre-button gre-button-primary mt-4" href={{
-          pathname: '/cases/detail/email-draft',
-          query: { draftId: String(latestDraft.id) },
-        }}>
-          이메일 초안 확인하기
-        </Link>
-      )}
-      <CaseLifecycleActions caseId={caseId} status={status} nextAction={nextAction} />
-
     </section>
   );
 }

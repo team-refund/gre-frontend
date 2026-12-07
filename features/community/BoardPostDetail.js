@@ -1,53 +1,36 @@
 'use client';
 
-import { COMMUNITY_CONTENT_WIDTH, COMMUNITY_DETAIL_GRID } from './communityLayout';
+import { COMMUNITY_DETAIL_GRID } from './communityLayout';
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ConceptBadge, ConceptCard, ConceptPage } from '@/components/ui/ConceptLayout';
+import { ConceptBadge, ConceptCard, ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
+import DeleteConfirmationDialog from '@/components/ui/DeleteConfirmationDialog';
 import { createComment, deleteComment, deletePost, getPost, listComments, updateComment, updateQuestionStatus, getCurrentCommunityUser } from './api/posts';
 import { BOARDS } from './boards';
 import BoardPostForm from './BoardPostForm';
 import { getRelatedPosts, getPostLikes, updatePostLike } from './api/posts';
 import UpdatedTime, { formatCommunityDate } from './UpdatedTime';
 
-// 삭제 버튼이 있던 자리에서 확인하며, 처리 중에는 중복 요청을 막습니다.
-function InlineDeleteConfirmation({ onDelete, onEdit }) {
-  const [isConfirming, setIsConfirming] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  async function handleDelete() {
-    if (isDeleting) return;
-    setIsDeleting(true);
-    try {
-      if (await onDelete()) setIsConfirming(false);
-    } finally {
-      setIsDeleting(false);
-    }
-  }
-
-  if (!isConfirming) {
-    return <span className="inline-flex items-center justify-end gap-2">
+function EditDeleteActions({ label, onDelete, onEdit }) {
+  return (
+    <div className="inline-flex items-center justify-end gap-2">
       <button type="button" className="py-1 hover:underline" onClick={onEdit}>수정</button>
       <span aria-hidden="true">·</span>
-      <button type="button" className="py-1 hover:underline"
-        onClick={() => setIsConfirming(true)}>삭제</button>
-    </span>;
-  }
-
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2" role="group" aria-label="삭제 확인">
-      <span role="status">삭제할까요?</span>
-      <button type="button" disabled={isDeleting} onClick={handleDelete}
-        className="py-1 font-semibold text-red-600 hover:underline disabled:opacity-50">
-        {isDeleting ? '삭제 중' : '삭제'}
-      </button>
-      <span aria-hidden="true">·</span>
-      <button type="button" disabled={isDeleting} onClick={() => setIsConfirming(false)}
-        className="py-1 hover:underline disabled:opacity-50">취소</button>
-    </span>
+      <DeleteConfirmationDialog
+        title={`${label} 삭제`}
+        description={`이 ${label}을 삭제하면 되돌릴 수 없어요.`}
+        errorMessage={`${label}을 삭제하지 못했어요. 다시 시도해 주세요.`}
+        onDelete={onDelete}
+      >
+        {(open) => (
+          <button type="button" className="py-1 hover:underline" aria-haspopup="dialog"
+            onClick={open}>삭제</button>
+        )}
+      </DeleteConfirmationDialog>
+    </div>
   );
 }
 
@@ -69,6 +52,7 @@ const QUESTION_STATUS_LABELS = {
 
 export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType = 'content', keyword = '' }) {
   const listQuery = new URLSearchParams({ pageNo: String(pageNo), searchType, keyword }).toString();
+  const listHref = `/community/${slug}?${listQuery}`;
   const panelTransitionRef = useRef(null);
   const commentsAreaRef = useRef(null);
   const composerSlotRef = useRef(null);
@@ -394,14 +378,8 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
   }
 
   async function handleDeletePost() {
-    try {
-      await deletePost(BOARD_TYPES[slug], postId);
-      router.push(`/community/${slug}?${listQuery}`);
-      return true;
-    } catch {
-      setSubmitMessage('게시글을 삭제하지 못했습니다. 작성 권한을 확인해 주세요.');
-      return false;
-    }
+    await deletePost(BOARD_TYPES[slug], postId);
+    router.push(listHref);
   }
 
   async function handleQuestionStatus(status, commentId) {
@@ -429,13 +407,11 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
   }
 
   async function handleDeleteComment(commentId) {
+    await deleteComment(commentId);
     try {
-      await deleteComment(commentId);
       await refreshComments();
-      return true;
     } catch {
-      setSubmitMessage(`${commentLabel}을 삭제하지 못했습니다.`);
-      return false;
+      setComments((current) => current?.filter((comment) => comment.commentId !== commentId));
     }
   }
 
@@ -457,9 +433,9 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
   }
 
   return (
-    <ConceptPage community compact contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title}
-      navigation={<Link href={`/community/${slug}?${listQuery}`}
-        className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 목록으로</Link>}>
+    <ConceptPage community compact title={board.title}
+      navigation={<Link href={listHref}
+        className="text-sm text-gre-muted hover:text-neutral-800 hover:underline">← 목록으로</Link>}>
       <div className={isEditingPost ? '' : COMMUNITY_DETAIL_GRID}>
       <div className="min-w-0">
       {isEditingPost ? (
@@ -474,7 +450,8 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
           <h2 className="mb-3 text-2xl font-bold leading-snug tracking-tight wrap-anywhere">
             {post.title}
           </h2>
-          <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-gre-border pb-3">
+          <div className={`flex min-h-10 flex-wrap items-center justify-between gap-2
+            border-b border-gre-border pb-3 ${slug === 'dispute-posts' ? 'mb-3' : 'mb-4'}`}>
           <p className="text-xs text-gre-muted">
             작성자: {post.authorId} · 조회: {post.viewCount} ·{' '}
             {formatCommunityDate(post.createdAt)}
@@ -482,7 +459,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
           </p>
           {isPostAuthor && (
             <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-gre-muted">
-              <InlineDeleteConfirmation key={`${slug}/${postId}`} onDelete={handleDeletePost}
+              <EditDeleteActions key={`${slug}/${postId}`} label="게시글" onDelete={handleDeletePost}
                 onEdit={() => changePostEditing(true)} />
             </div>
           )}
@@ -497,15 +474,15 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
           )}
           {slug === 'dispute-posts' && (
               <dl aria-label="피해사례 정보"
-                className="mb-5 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-xl bg-gre-canvas px-4 py-2 text-sm leading-5 @xl:grid-cols-2">
+                className="mb-5 grid grid-cols-1 gap-x-8 gap-y-3 border-b border-gre-border px-5 pb-3 text-sm leading-5 @xl:grid-cols-2">
                 {[
                   ['판매자', post.merchantName],
                   ['피해 유형', post.disputeType],
                   ['구매 사이트', post.purchaseSite],
                   ['해결 상태', RESOLUTION_LABELS[post.resolutionStatus] ?? post.resolutionStatus],
                 ].map(([label, value]) => (
-                  <div key={label} className="grid h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2">
-                    <dt className="shrink-0 font-medium">{label}:</dt>
+                  <div key={label} className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2">
+                    <dt className="font-semibold">{label}</dt>
                     <dd className="min-w-0 truncate" title={value || undefined}>
                       {label === '해결 상태' ? (
                         <ConceptBadge tone={post.resolutionStatus === 'RESOLVED' ? 'success' : 'approval'}>
@@ -522,11 +499,13 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
             <button type="button" onClick={handlePostLike}
               disabled={!likes || isUpdatingLike} aria-pressed={likes?.likedByMe ?? false}
               title={likes?.likedByMe ? '좋아요 취소' : '좋아요 누르기'}
-              className={`group inline-flex h-9 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gre-accent disabled:opacity-50 ${likes?.likedByMe
-                ? 'border-gre-accent/20 bg-gre-accent/10 text-gre-accent'
-                : 'border-gre-border bg-white text-gre-muted hover:border-gre-accent/30 hover:text-gre-accent'}`}>
+              className="group inline-flex h-9 items-center gap-2 rounded-full border
+                border-neutral-300 bg-transparent px-4 text-sm font-medium text-gre-text
+                transition-colors hover:border-neutral-400 focus-visible:outline-2
+                focus-visible:outline-offset-4 focus-visible:outline-gre-accent disabled:opacity-50">
               <svg aria-hidden="true" viewBox="0 0 24 24"
-                className="size-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-active:scale-125"
+                className="size-4 text-red-600 group-hover:fill-current group-focus-visible:fill-current
+                  motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-active:scale-125"
                 fill={likes?.likedByMe ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7">
                 <path strokeLinecap="round" strokeLinejoin="round"
                   d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
@@ -543,21 +522,22 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
       ) : <p role="status">{message}</p>}
       <div className={isEditingPost ? '@4xl:w-[calc(100%-320px-1.5rem)]' : ''}>
       {acceptedAnswer && (
-        <section aria-label="채택된 답변" className="mt-4 rounded-xl border border-emerald-200 border-l-[3px] border-l-emerald-500 bg-emerald-50/70 px-3 py-2">
-          <h3 className="mb-1 text-sm font-bold text-emerald-800"
-            title="채택된 답변은 수정·삭제할 수 없습니다.">✓ 채택된 답변</h3>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gre-muted">
-          <p>
-            작성자: {acceptedAnswer.authorId} ·{' '}
+        <section aria-label="채택된 답변" className="mt-4 rounded-xl border border-gre-accent bg-white px-5 py-4 sm:px-6 sm:py-5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-gre-accent"
+              title="채택된 답변은 수정·삭제할 수 없습니다.">✓ 채택된 답변</h3>
+            {isPostAuthor && (
+              <button className="shrink-0 py-1 text-xs text-gre-muted hover:underline
+                focus-visible:outline-2 focus-visible:outline-gre-accent"
+                onClick={() => handleQuestionStatus('OPEN', null)}>채택 취소</button>
+            )}
+          </div>
+          <p className="text-xs text-gre-muted">
+            작성자: <strong className="font-semibold text-gre-text">{acceptedAnswer.authorId}</strong> ·{' '}
             {formatCommunityDate(acceptedAnswer.createdAt)}
             <UpdatedTime createdAt={acceptedAnswer.createdAt} updatedAt={acceptedAnswer.updatedAt} />
           </p>
-          {isPostAuthor && (
-            <button className="py-1 hover:underline focus-visible:outline-2 focus-visible:outline-gre-accent"
-              onClick={() => handleQuestionStatus('OPEN', null)}>채택 취소</button>
-          )}
-          </div>
-          <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-7">{acceptedAnswer.content}</p>
+          <p className="mt-3 whitespace-pre-wrap wrap-anywhere text-sm leading-7 text-gre-text">{acceptedAnswer.content}</p>
         </section>
       )}
       <div ref={commentsAreaRef} className="mt-6">
@@ -571,7 +551,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
                 {comments.length > 8 && !areMiddleCommentsVisible && index === 5 && (
                   <li className="py-1 text-center">
                     <button type="button" aria-expanded={false}
-                      className="rounded-lg px-4 py-2 text-xs font-semibold text-gre-accent hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent"
+                      className="rounded-lg px-4 py-2 text-xs font-semibold text-gre-accent hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-gre-accent"
                       disabled={isSubmitting}
                       onClick={() => setAreMiddleCommentsVisible(true)}>
                       {`··· 중간 ${commentLabel} ${comments.length - 8}개 더보기 ···`}
@@ -579,7 +559,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
                   </li>
                 )}
                 <li key={comment.commentId} id={`community-comment-${comment.commentId}`} className="scroll-mt-20">
-                  <div className={`rounded-xl px-3 py-2 focus-within:ring-1 focus-within:ring-gre-accent/40 ${
+                  <div className={`rounded-xl px-4 py-3 sm:px-5 sm:py-4 focus-within:ring-1 focus-within:ring-gre-accent/40 ${
                     comment.authorId === post?.authorId
                       ? 'rounded-tl-sm bg-gre-selection'
                       : comment.authorId === currentUserId
@@ -588,27 +568,27 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
                   }`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-gre-muted">
-                    작성자: {comment.authorId}{' '}
+                    작성자: <strong className="font-semibold text-gre-text">{comment.authorId}</strong>{' '}
+                    ·{' '}
+                    {formatCommunityDate(comment.createdAt)}
+                    <UpdatedTime createdAt={comment.createdAt} updatedAt={comment.updatedAt} />
                     {comment.authorId === post?.authorId && (
-                      <span className="mr-1 rounded bg-white/70 px-1.5 py-0.5 font-semibold text-gre-accent">
+                      <span className="ml-2 inline-block rounded bg-white/70 px-1.5 py-0.5 font-semibold text-gre-accent">
                         글쓴이
                       </span>
                     )}
                     {comment.authorId === currentUserId && comment.authorId !== post?.authorId && (
-                      <span className="mr-1 rounded bg-gre-selection px-1.5 py-0.5 font-semibold text-gre-accent">
+                      <span className="ml-2 inline-block rounded bg-gre-selection px-1.5 py-0.5 font-semibold text-gre-accent">
                         내 {commentLabel}
                       </span>
                     )}
-                    ·{' '}
-                    {formatCommunityDate(comment.createdAt)}
-                    <UpdatedTime createdAt={comment.createdAt} updatedAt={comment.updatedAt} />
                   </p>
                   <div className="ml-auto flex shrink-0 items-center gap-3">
                   {currentUserId !== null && currentUserId === comment.authorId
                     && !(slug === 'question-posts' && post?.checkedCommentId === comment.commentId)
                     && editingCommentId !== comment.commentId && (
                       <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-gre-muted">
-                        <InlineDeleteConfirmation onDelete={() => handleDeleteComment(comment.commentId)} onEdit={() => {
+                        <EditDeleteActions label={commentLabel} onDelete={() => handleDeleteComment(comment.commentId)} onEdit={() => {
                           setEditingCommentId(comment.commentId);
                           setEditedContent(comment.content);
                           setEditedContentError('');
@@ -645,12 +625,12 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
                   </div>
                   </div>
                   {editingCommentId !== comment.commentId && (
-                    <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-7">{comment.content}</p>
+                    <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-7">{comment.content}</p>
                   )}
                   {currentUserId !== null && currentUserId === comment.authorId
                     && !(slug === 'question-posts' && post?.checkedCommentId === comment.commentId)
                     && editingCommentId === comment.commentId && (
-                    <div className="mt-1">
+                    <div className="mt-2">
                       <textarea rows={1} autoFocus
                         className="field-sizing-content block min-h-8 w-full resize-none
                           bg-transparent py-1 text-sm leading-7 outline-none"
@@ -676,7 +656,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
                 <li className="pt-1 text-center">
                   <button type="button" aria-expanded={true} disabled={isSubmitting}
                     onClick={handleCollapseComments}
-                    className="rounded-lg px-4 py-2 text-xs font-semibold text-gre-accent hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent">
+                    className="rounded-lg px-4 py-2 text-xs font-semibold text-gre-accent hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-gre-accent">
                     중간 {commentLabel} 접기
                   </button>
                 </li>
@@ -705,7 +685,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
               }} required disabled={isSubmitting} />
           </label>
           <button type="button" onClick={handleSubmit} className="min-h-8 shrink-0 rounded-lg bg-gre-accent px-3
-            text-xs font-semibold text-white hover:brightness-95 focus-visible:outline-2
+            text-xs font-semibold text-white hover:bg-neutral-700 focus-visible:outline-2
             focus-visible:outline-gre-accent focus-visible:outline-offset-2 disabled:opacity-50"
             disabled={isSubmitting}>
             {isSubmitting ? '등록 중' : '등록'}
@@ -719,6 +699,9 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
         </div>
 
       </ConceptCard>
+      </div>
+      <div className="mt-4 flex justify-end">
+        <ConceptLink href={listHref}>목록으로</ConceptLink>
       </div>
       </div>
       </div>
@@ -742,7 +725,7 @@ export default function BoardPostDetail({ slug, postId, pageNo = 1, searchType =
                   {relatedPosts.map((item) => (
                     <li key={item.postId}>
                       <Link className="block rounded-lg px-1 py-2.5 transition-colors
-                        hover:bg-gre-selection hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent"
+                        hover:bg-neutral-100 hover:text-neutral-800 focus-visible:outline-2 focus-visible:outline-gre-accent"
                         href={`/community/${slug}/detail?postId=${item.postId}&${listQuery}`}>
                       <h3 className="line-clamp-2 text-sm font-medium leading-5">{item.title}</h3>
                       {(item.questionStatus || item.resolutionStatus) && (
