@@ -5,9 +5,14 @@
     --gre-control-font-size: 1rem;
     --gre-button-min-height: 2.875rem;
     --gre-case-info-font-size: 1rem;
-    --gre-case-requirement-font-size: 1.125rem;
+    --gre-case-requirement-font-size: 1rem;
     font-size: 1.125rem;
     line-height: 2rem;
+  }
+
+  .gre-case-action-buttons {
+    --gre-control-font-size: 0.875rem;
+    --gre-button-min-height: 2.25rem;
   }
 
   .gre-case-info {

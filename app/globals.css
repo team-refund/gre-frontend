@@ -66,8 +66,10 @@
 }
 
 @theme {
-  --color-gre-text: #172033;
-  --color-gre-muted: #68758b;
+  --font-gre-body: 'Noto Sans KR Variable', Arial, Helvetica, sans-serif;
+  --font-gre-logo: Arial, Helvetica, sans-serif;
+  --color-gre-text: #293f87;
+  --color-gre-muted: #64739a;
   --color-gre-border: #e5e9f1;
   --color-gre-accent: #4565ec;
   --color-gre-selection: #eef1ff;
@@ -79,21 +81,29 @@ html {
   font-size: 112.5%;
 }
 
+html:has(.gre-page) {
+  scrollbar-gutter: stable;
+}
+
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-gre-body);
+}
+
+@layer base {
+  :is(button, input[type="button"], input[type="submit"], input[type="reset"]):enabled:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 .gre-home,
 .gre-community {
   --color-gre-accent: #4359ed;
   --color-gre-brand-dot: #cdf22b;
-  --color-gre-muted: #64739a;
   --color-gre-border: #dde2ed;
   --color-gre-selection: #ebefff;
 }
 
 .gre-community {
-  --color-gre-text: #293f87;
   --color-gre-canvas: #f5f6fa;
 }
 
@@ -147,6 +157,12 @@ body {
 
   .gre-button-primary {
     @apply border-gre-accent bg-gre-accent text-white hover:bg-gre-accent hover:brightness-95;
+  }
+
+  @media (hover: hover) {
+    .gre-community .gre-button:not(.gre-button-primary):hover {
+      @apply bg-neutral-100;
+    }
   }
 
   .gre-field {

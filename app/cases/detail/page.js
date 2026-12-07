@@ -5,6 +5,7 @@ import { buildTimelineEntries, formatTimelineDate } from '@/features/cases/caseT
 import CasePolicyReview from '@/features/cases/components/CasePolicyReview';
 import CaseDetailActivity from '@/features/cases/components/CaseDetailActivity';
 import CaseStatusActionBar from '@/features/cases/components/CaseStatusActionBar';
+import CaseEvidencePhoto from '@/features/cases/components/CaseEvidencePhoto';
 import CaseDeleteButton from '@/features/cases/components/CaseDeleteButton';
 
 export default async function CaseDetailPage({ searchParams }) {
@@ -25,6 +26,7 @@ export default async function CaseDetailPage({ searchParams }) {
       getCasePolicyReview(id, data.latestRun?.id),
       getCaseHistories(id),
     ]);
+    const latestRun = runResult.data ?? data.latestRun;
     const recentChanges = buildTimelineEntries(data, null, null, 0, histories.data?.items)
       .slice(0, 4);
     const evidences = data.evidences ?? [];
@@ -60,29 +62,36 @@ export default async function CaseDetailPage({ searchParams }) {
               </p>
             </div>
           </ConceptCard>
-          <ConceptCard className="mb-6 bg-gre-selection">
+          <ConceptCard className="mb-6">
             <CaseStatusActionBar caseId={id} status={data.status}
               emailDrafts={data.emailDrafts}
-              nextAction={(runResult.data ?? data.latestRun)?.nextAction} />
+              runStatus={latestRun?.status} nextAction={latestRun?.nextAction} />
             <CaseDetailActivity
               caseId={id}
               status={data.status}
-              latestRun={runResult.data ?? data.latestRun}
+              latestRun={latestRun}
               runErrorMessage={runResult.errorMessage}
               interactions={interactions}
               evidences={evidences}
             />
           </ConceptCard>
           <div className="grid items-stretch gap-6 @3xl:grid-cols-2">
-            <section className="gre-card flex flex-col" aria-label="사건 타임라인">
+            <ConceptCard title="사건 타임라인" className="flex flex-col">
               {recentChanges.length > 0 ? (
-                <ol className="space-y-3 text-sm">
+                <ol className="divide-y divide-gre-border text-sm">
                   {recentChanges.map(({ label, date, historyId }) => (
-                    <li key={historyId ?? label} className="flex items-start gap-3">
-                      <span aria-hidden="true" className="text-gre-accent">✓</span>
+                    <li key={historyId ?? label} className="flex items-start gap-3 py-2">
+                      <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center
+                        rounded-full bg-gre-selection text-gre-accent">
+                        <svg viewBox="0 0 16 16" className="size-3.5" fill="none"
+                          stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
+                          strokeLinejoin="round">
+                          <path d="m3.5 8 3 3 6-6" />
+                        </svg>
+                      </span>
                       <div>
-                        <p className="font-semibold">{label}</p>
-                        <time dateTime={date} className="mt-2 block text-xs text-gre-muted">
+                        <p className="leading-6 font-semibold">{label}</p>
+                        <time dateTime={date} className="mt-0.5 block text-xs text-gre-muted">
                           {formatTimelineDate(date)}
                         </time>
                       </div>
@@ -97,7 +106,7 @@ export default async function CaseDetailPage({ searchParams }) {
                   더보기
                 </Link>
               </div>
-            </section>
+            </ConceptCard>
             <ConceptCard title="증빙 자료" className="flex flex-col">
               {evidences.length ? (
                 <ul className="divide-y divide-gre-border text-sm">
@@ -108,9 +117,10 @@ export default async function CaseDetailPage({ searchParams }) {
                           pathname: '/cases/detail/evidence',
                           query: { id, evidenceId: String(evidence.id) },
                         }}
-                        className="block wrap-anywhere rounded-sm py-2 font-medium hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent"
+                        className="flex items-center gap-3 rounded-sm py-2 font-medium hover:text-gre-accent focus-visible:outline-2 focus-visible:outline-gre-accent"
                       >
-                        {evidence.filename || '증빙 사진'}
+                        <CaseEvidencePhoto caseId={id} evidence={evidence} thumbnail />
+                        <span className="min-w-0 wrap-anywhere">{evidence.filename || '증빙 자료'}</span>
                       </Link>
                     </li>
                   ))}

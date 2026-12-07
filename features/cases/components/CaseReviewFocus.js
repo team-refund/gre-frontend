@@ -17,7 +17,7 @@ export default function CaseReviewFocus({ activeOnEntry, children }) {
 
   return (
     <section ref={regionRef} tabIndex={-1} aria-labelledby="case-ai-review-heading"
-      className="mt-6 border-t border-gre-border pt-5 focus-visible:outline-2 focus-visible:outline-gre-accent">
+      className="mt-6 focus-visible:outline-2 focus-visible:outline-gre-accent">
       {children}
     </section>
   );

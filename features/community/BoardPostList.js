@@ -1,6 +1,6 @@
 'use client';
 
-import { COMMUNITY_CONTENT_WIDTH, COMMUNITY_DETAIL_GRID } from './communityLayout';
+import { COMMUNITY_DETAIL_GRID } from './communityLayout';
 import PopularPostsPanel from './PopularPostsPanel';
 
 import Link from 'next/link';
@@ -76,46 +76,52 @@ export default function BoardPostList({ slug, pageNo, searchType, keyword }) {
   }, [slug, pageNo, searchType, keyword]);
 
   return (
-    <ConceptPage community compact contentWidth={COMMUNITY_CONTENT_WIDTH} title={board.title} description={board.description}
-      navigation={<Link href="/community"
-        className="text-sm text-gre-muted hover:text-gre-accent hover:underline">← 커뮤니티 홈</Link>}>
-      <div className={COMMUNITY_DETAIL_GRID}>
-      <ConceptCard>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-gre-border pb-3">
-      <nav aria-label="게시판 분류" className="flex flex-wrap gap-2">
+    <ConceptPage community compact title={board.title} description={board.description}
+      headerClassName="items-end @4xl:w-[calc(100%-320px-1.5rem)]"
+      action={<nav aria-label="게시판 분류" className="ml-auto flex flex-wrap justify-end gap-2">
         {BOARDS.map((item) => (
           <Link key={item.slug} href={`/community/${item.slug}`}
             aria-current={item.slug === slug ? 'page' : undefined}
             className={`inline-flex h-8 items-center rounded-lg px-3 text-xs font-semibold
               focus-visible:outline-2 focus-visible:outline-gre-accent ${item.slug === slug
-                ? 'bg-gre-selection text-gre-accent' : 'text-gre-muted hover:bg-gre-selection hover:text-gre-text'}`}>
+                ? 'bg-gre-selection text-gre-accent' : 'text-gre-muted hover:bg-neutral-100 hover:text-neutral-800'}`}>
             {item.title}
           </Link>
         ))}
-      </nav>
-      <div key={`${slug}-${searchType}-${keyword}`} ref={searchRef}
-        className="flex flex-wrap items-center gap-2" role="search" aria-label="게시글 검색">
-        <select name="searchType" defaultValue={searchType} aria-label="검색 기준"
-          className="h-8 rounded-lg border border-gre-border bg-white px-2 text-xs focus-visible:outline-gre-accent">
-          <option value="author">작성자</option>
-          <option value="content">제목+내용</option>
-          <option value="comment">댓글</option>
-        </select>
-        <input name="keyword" type="search" defaultValue={keyword}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
-            event.preventDefault();
-            handleSearch();
-          }} aria-label="검색어"
-          placeholder="작성자는 사용자 ID로 검색" maxLength={200}
-          className="h-8 w-44 rounded-lg border border-gre-border px-3 text-xs placeholder:text-gre-muted focus-visible:outline-gre-accent" />
-        <button type="button" onClick={handleSearch} className="h-8 rounded-lg bg-gre-selection px-3 text-xs font-semibold text-gre-accent hover:bg-gre-accent/15">검색</button>
-        {keyword && <Link href={`/community/${slug}`} className="text-xs text-gre-muted hover:underline">초기화</Link>}
+      </nav>}
+      navigation={<Link href="/community"
+        className="text-sm text-gre-muted hover:text-neutral-800 hover:underline">← 커뮤니티 홈</Link>}>
+      <div className={COMMUNITY_DETAIL_GRID}>
+      <ConceptCard>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 px-3">
+        <h2 className="gre-section-title shrink-0">
+          {keyword && !isLoading && !message ? '검색 결과' : '게시글'}
+          {!isLoading && !message && (
+            <> <span className="text-gre-accent tabular-nums">{result?.pager.totalRows ?? 0}</span>개</>
+          )}
+        </h2>
+        <div key={`${slug}-${searchType}-${keyword}`} ref={searchRef}
+          className="ml-auto flex flex-wrap items-center justify-end gap-2" role="search" aria-label="게시글 검색">
+          <select name="searchType" defaultValue={searchType} aria-label="검색 기준"
+            className="h-8 rounded-lg border border-gre-border bg-white px-2 text-xs focus-visible:outline-gre-accent">
+            <option value="author">작성자</option>
+            <option value="content">제목+내용</option>
+            <option value="comment">댓글</option>
+          </select>
+          <input name="keyword" type="search" defaultValue={keyword}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              handleSearch();
+            }} aria-label="검색어"
+            placeholder="작성자는 사용자 ID로 검색" maxLength={200}
+            className="h-8 w-40 rounded-lg border border-gre-border px-2.5 text-xs placeholder:text-gre-muted focus-visible:outline-gre-accent" />
+          <button type="button" onClick={handleSearch} className="gre-button gre-button-primary min-h-8 px-3 text-xs">
+            검색
+          </button>
+          {keyword && <Link href={`/community/${slug}`} className="text-xs text-gre-muted hover:underline">초기화</Link>}
+        </div>
       </div>
-      </div>
-      <h2 className="gre-section-title mb-3">
-        {isLoading || message ? '게시글' : `${keyword ? '검색 결과' : '게시글'} ${result?.pager.totalRows ?? 0}개`}
-      </h2>
         {isLoading ? <p role="status">게시글을 불러오는 중입니다.</p> : message ? (
           <p role="status">{message}</p>
         ) : (
@@ -125,7 +131,7 @@ export default function BoardPostList({ slug, pageNo, searchType, keyword }) {
                 <li key={post.postId}>
                   <Link href={`/community/${slug}/detail?postId=${post.postId}&${searchQuery(pageNo)}`}
                     aria-label={post.title}
-                    className="block rounded-lg px-3 py-3 transition-colors hover:bg-gre-selection focus-visible:outline-2 focus-visible:outline-gre-accent">
+                    className="block rounded-lg px-3 py-3 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-gre-accent">
                   <div className="flex items-center justify-between gap-4">
                     <h3 className="min-w-0 text-sm font-semibold">
                       {post.title}
@@ -167,28 +173,39 @@ export default function BoardPostList({ slug, pageNo, searchType, keyword }) {
             </ul>
             {result?.data.length === 0 && <p className="py-6">{keyword ? '검색 결과가 없습니다.' : '게시글이 없습니다.'}</p>}
             {result?.pager.totalPageNo > 1 && (
-              <nav aria-label="게시글 페이지" className="mt-5 flex justify-center gap-2">
+              <nav aria-label="게시글 페이지" className="mt-5 flex flex-wrap justify-center gap-2">
                 {[
-                  { text: '|<', label: '첫 페이지', target: 1, disabled: pageNo === 1 },
-                  { text: '<', label: '이전 페이지', target: pageNo - 1, disabled: pageNo === 1 },
+                  { iconPath: 'M6 5v14 M17 7l-5 5 5 5', label: '첫 페이지', target: 1, disabled: pageNo === 1 },
+                  { iconPath: 'M14 7l-5 5 5 5', label: '이전 페이지', target: pageNo - 1, disabled: pageNo === 1 },
                   ...pageNumbers.map((number) => ({
                     text: String(number), label: `${number}페이지`, target: number,
                     current: number === pageNo,
                   })),
-                  { text: '>', label: '다음 페이지', target: pageNo + 1, disabled: pageNo === totalPageNo },
-                  { text: '>|', label: '마지막 페이지', target: totalPageNo, disabled: pageNo === totalPageNo },
-                ].map(({ text, label, target, disabled, current }) => (
-                  disabled ? (
-                    <span key={label} aria-label={label} aria-disabled="true"
-                      className="gre-button opacity-40">{text}</span>
-                  ) : (
-                    <Link key={label} href={`/community/${slug}?${searchQuery(target)}`}
-                      aria-label={label} aria-current={current ? 'page' : undefined}
-                      className={current ? 'gre-button gre-button-primary' : 'gre-button'}>
-                      {text}
-                    </Link>
-                  )
-                ))}
+                  { iconPath: 'M10 7l5 5-5 5', label: '다음 페이지', target: pageNo + 1, disabled: pageNo === totalPageNo },
+                  { iconPath: 'M18 5v14 M7 7l5 5-5 5', label: '마지막 페이지', target: totalPageNo, disabled: pageNo === totalPageNo },
+                ].map(({ text, iconPath, label, target, disabled, current }) => {
+                  const content = iconPath ? (
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4"
+                      fill="none" stroke="currentColor" strokeWidth="2"
+                      strokeLinecap="round" strokeLinejoin="round">
+                      <path d={iconPath} />
+                    </svg>
+                  ) : text;
+                  const buttonClass = `gre-button w-10 px-0 ${current ? 'gre-button-primary' : ''}`;
+
+                  return (
+                    disabled ? (
+                      <span key={label} aria-label={label} aria-disabled="true"
+                        className={`${buttonClass} opacity-40`}>{content}</span>
+                    ) : (
+                      <Link key={label} href={`/community/${slug}?${searchQuery(target)}`}
+                        aria-label={label} aria-current={current ? 'page' : undefined}
+                        className={buttonClass}>
+                        {content}
+                      </Link>
+                    )
+                  );
+                })}
               </nav>
             )}
           </>

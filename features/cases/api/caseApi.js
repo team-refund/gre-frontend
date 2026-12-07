@@ -49,7 +49,7 @@ function caseLoadError(status, error, fallback, notFoundMessage) {
 
 async function getCaseResource(path, params, fallback = CASE_LOAD_FAILED, notFoundMessage) {
   const session = (await cookies()).get('JSESSIONID')?.value;
-  if (!session) return { errorMessage: caseLoadError(401) };
+  if (!session) return { status: 401, errorMessage: caseLoadError(401) };
   if (!process.env.API_BASE_URL) return { errorMessage: fallback };
 
   try {
@@ -63,8 +63,27 @@ async function getCaseResource(path, params, fallback = CASE_LOAD_FAILED, notFou
     return status === 200 ? { data } : { errorMessage: fallback };
   } catch (error) {
     const status = error instanceof HttpError ? error.status : undefined;
-    return { errorMessage: caseLoadError(status, error, fallback, notFoundMessage) };
+    return { status, errorMessage: caseLoadError(status, error, fallback, notFoundMessage) };
   }
+}
+
+export async function getCaseTotals() {
+  if (!process.env.API_BASE_URL) return null;
+
+  try {
+    const { data } = await httpClient(new URL('/api/cases/statistics', process.env.API_BASE_URL).href, {
+      method: 'GET',
+      maxRedirects: 0,
+      timeout: 10000,
+    });
+    if (Number.isSafeInteger(data?.totalCount) && Number.isSafeInteger(data?.finishedCount)
+      && data.finishedCount >= 0 && data.finishedCount <= data.totalCount) {
+      return data;
+    }
+  } catch {
+    // Keep the public cards visible when totals cannot be loaded.
+  }
+  return null;
 }
 
 export async function getCases(page, status) {

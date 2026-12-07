@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+
 import { ConceptLink, ConceptPage } from '@/components/ui/ConceptLayout';
 import CaseList from '@/features/cases/CaseList';
 import { getCases } from '@/features/cases/api/caseApi';
@@ -10,7 +12,8 @@ export default async function CaseListPage({ searchParams }) {
   const requestedPage = typeof pageParam === 'string' ? Number(pageParam) : 0;
   const page = Number.isInteger(requestedPage) && requestedPage >= 0
     && requestedPage <= MAX_PAGE_NUMBER ? requestedPage : 0;
-  const { data, errorMessage } = await getCases(page);
+  const { data, errorMessage, status } = await getCases(page);
+  if (status === 401) redirect('/me');
 
   return (
     <ConceptPage

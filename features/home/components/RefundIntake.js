@@ -32,7 +32,7 @@ export default function RefundIntake() {
 
   return (
     <section className="mx-auto max-w-[800px] text-center" aria-labelledby="refund-heading">
-      <div aria-hidden="true" className="text-5xl font-black tracking-tight text-gre-accent">
+      <div aria-hidden="true" className="font-gre-logo text-5xl font-black tracking-tight text-gre-accent">
         GRE<span className="ml-1 inline-block size-2 rounded-full bg-gre-brand-dot align-top" />
       </div>
       <h1 id="refund-heading" className="mt-3 text-3xl font-bold tracking-tight @2xl:text-4xl/12">
