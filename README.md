@@ -1,6 +1,20 @@
 # GRE Frontend
 
-Next.js App Router 기반 GRE 프론트엔드다. 루트 레이아웃에서 공통 탑바와 메뉴를 제공한다.
+GRE는 해외 직구 과정에서 발생한 환불·반품 문제를 해결하도록 돕는 AI 에이전트 서비스입니다. 사용자가 사건과 증빙을 등록하면 AI가 사건과 판매처 정책을 검토하고, 추가 질문과 판매자에게 보낼 이메일 초안을 제시합니다. 사용자는 대응 과정을 확인하며 이메일을 직접 검토하고 승인할 수 있습니다.
+
+이 저장소는 Next.js App Router 기반 사용자 웹 애플리케이션입니다.
+
+## 주요 기능
+
+- 환불 사건 등록, 증빙 첨부, 사건 상세 및 대응 타임라인 조회
+- AI 분석 진행 상태 확인, 추가 질문 답변 및 재분석
+- 이메일 초안 편집·번역·승인·Gmail 발송 및 판매자 회신 조회
+- 환불 경험을 공유하는 커뮤니티와 AI 게시글 작성 지원
+
+## 관련 저장소
+
+- [gre-backend](https://github.com/team-refund/gre-backend) — 사건 관리, AI 오케스트레이션, Gmail 및 커뮤니티 API
+- [gre_database](https://github.com/team-refund/gre_database) — PostgreSQL 스키마, ERD 및 Docker 실행 환경
 
 ## 실행 및 검증
 
